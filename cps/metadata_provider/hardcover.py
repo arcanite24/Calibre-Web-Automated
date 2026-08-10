@@ -173,25 +173,26 @@ class Hardcover(Metadata):
                     "variables": {"query": int(query.split(":")[1]) if edition_search else query},
                 },
                 headers=Hardcover.HEADERS,
-                timeout=15,
+                timeout=(3.05, 6),
             )
             resp.raise_for_status()
             response_data = resp.json()
 
             if "errors" in response_data:
-                log.error(f"GraphQL errors: {response_data['errors']}")
+                log.error("Hardcover GraphQL returned %d error(s)", len(response_data.get("errors") or []))
                 return []
             if "data" not in response_data:
                 log.warning("Invalid response structure: missing 'data' field")
                 return []
-        except requests.exceptions.RequestException as e:
-            log.warning(f"HTTP request failed: {e}")
+        except requests.exceptions.RequestException as exc:
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            log.warning("Hardcover HTTP request failed (status=%s, error=%s)", status, type(exc).__name__)
             return []
-        except ValueError as e:
-            log.warning(f"JSON parsing failed: {e}")
+        except ValueError as exc:
+            log.warning("Hardcover JSON parsing failed (%s)", type(exc).__name__)
             return []
-        except Exception as e:
-            log.warning(f"Unexpected error: {e}")
+        except Exception as exc:
+            log.warning("Hardcover metadata search failed (%s)", type(exc).__name__)
             return []
 
         try:
@@ -215,8 +216,8 @@ class Hardcover(Metadata):
                     match = self._parse_title_result(result=hit, generic_cover=generic_cover, locale=locale)
                     if match:
                         val.append(match)
-        except Exception as e:
-            log.warning(f"Error processing results: {e}")
+        except Exception as exc:
+            log.warning("Hardcover result processing failed (%s)", type(exc).__name__)
             return []
 
         return val

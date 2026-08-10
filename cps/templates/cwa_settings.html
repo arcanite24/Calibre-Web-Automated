@@ -1226,7 +1226,7 @@
 <script>
 document.addEventListener('DOMContentLoaded', function() {
   // Get current hierarchy from CWA settings
-  const currentHierarchyStr = {{ cwa_settings.get("metadata_provider_hierarchy", '["ibdb","google","dnb"]') | tojson }};
+  const currentHierarchyStr = {{ cwa_settings.get("metadata_provider_hierarchy", '["hardcover","openlibrary","google"]') | tojson }};
   let providerHierarchy = [];
   // Get current global enabled map from CWA settings
   const currentEnabledStr = {{ cwa_settings.get("metadata_providers_enabled", '{}') | tojson }};

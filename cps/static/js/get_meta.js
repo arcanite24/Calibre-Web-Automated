@@ -196,7 +196,6 @@ $(function () {
 
   function populateIdentifiers(identifiers) {
     for (const property in identifiers) {
-      console.log(`${property}: ${identifiers[property]}`);
       var $row = findIdentifierRow(property);
       if ($row && $row.length) {
         $row.find("input.identifier-type").val(property);
@@ -234,18 +233,54 @@ $(function () {
     $("#identifier-table").append(line);
   }
 
+  function collectIdentifiers() {
+    var identifiers = {};
+    $("#identifier-table tbody tr").each(function () {
+      var type = ($(this).find("input.identifier-type").val() || "").trim();
+      var value = ($(this).find("input.identifier-val").val() || "").trim();
+      if (type && value) {
+        identifiers[type] = value;
+      }
+    });
+    return identifiers;
+  }
+
   function doSearch(keyword) {
     if (keyword) {
       $("#meta-info").text(msg.loading);
+      $("#meta-search-status").text(
+        $("#ai-assist").prop("checked") ? msg.ai_reading : msg.provider_search
+      );
       $.ajax({
         url: getPath() + "/metadata/search",
         type: "POST",
         data: {
           query: keyword,
+          title: $("#title").val(),
+          authors: $("#authors").val(),
+          publisher: $("#publisher").val(),
+          series: $("#series").val(),
+          identifiers: JSON.stringify(collectIdentifiers()),
+          book_id: $("#metaModal").data("book-id"),
+          ai_assist: $("#ai-assist").prop("checked"),
           'csrf_token': $('input[name="csrf_token"]').val()
         },
         dataType: "json",
-        success: function success(data) {
+        success: function success(data, textStatus, xhr) {
+          var elapsed = xhr.getResponseHeader("X-CWA-Metadata-Elapsed-Ms");
+          var cacheHits = xhr.getResponseHeader("X-CWA-Metadata-Cache-Hits");
+          var aiStatus = xhr.getResponseHeader("X-CWA-Metadata-AI");
+          var statusParts = [];
+          if (elapsed) {
+            statusParts.push(msg.completed_in.replace("{seconds}", (Number(elapsed) / 1000).toFixed(1)));
+          }
+          if (Number(cacheHits) > 0) {
+            statusParts.push(msg.cached_results);
+          }
+          if ($("#ai-assist").prop("checked")) {
+            statusParts.push(aiStatus === "used" ? msg.ai_used : msg.ai_unavailable);
+          }
+          $("#meta-search-status").text(statusParts.join(" · "));
           if (data.length) {
             $("#meta-info").html('<ul id="book-list" class="media-list"></ul>');
             data.forEach(function (book, idx) {
@@ -266,6 +301,7 @@ $(function () {
           }
         },
         error: function error() {
+          $("#meta-search-status").text("");
           $("#meta-info").html(
             '<p class="text-danger">' +
               msg.search_error +

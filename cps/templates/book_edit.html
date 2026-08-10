@@ -261,7 +261,7 @@
 {{ delete_book(current_user.role_delete_books()) }}
 {{ delete_confirm_modal() }}
 
-<div class="modal fade" id="metaModal" tabindex="-1" role="dialog" aria-labelledby="metaModalLabel">
+<div class="modal fade" id="metaModal" tabindex="-1" role="dialog" aria-labelledby="metaModalLabel" data-book-id="{{ book.id }}">
   <div class="modal-dialog modal-lg" role="document">
     <div class="modal-content">
       <div class="modal-header">
@@ -275,6 +275,13 @@
               <button type="submit" class="btn btn-primary" id="do-search">{{_("Search")}}</button>
             </span>
           </div>
+          <div class="checkbox text-left" style="margin-bottom: 0;">
+            <label>
+              <input type="checkbox" id="ai-assist" checked>
+              {{_('Use AI to infer metadata from a bounded first/last-page excerpt')}}
+            </label>
+          </div>
+          <p id="meta-search-status" class="help-block text-left" aria-live="polite"></p>
         </form>
       </div>
       <div class="modal-body">
@@ -314,12 +321,19 @@
       <% if(book.format) { %>
       <div>Format: <%= book.format %></div>
       <% } %>
+      <% if (typeof book.confidence_score === "number") { %>
+      <div>Confidence: <%= Math.round(book.confidence_score * 100) %>%</div>
+      <% } %>
     </div>
     <dl class="media-body">
       <dt><input type="checkbox" data-meta-index="<%= index %>" data-meta-value="title" checked>Title:</dt>
       <dd><a class="meta_title" href="<%= book.url %>" target="_blank" rel="noopener"><%= book.title %></a></dd>
       <dt><input type="checkbox" data-meta-index="<%= index %>" data-meta-value="authors" checked>Author:</dt>
       <dd class="meta_author"><%= (book.authors || []).join(" & ") %></dd>
+      <% if (book.match_reason) { %>
+        <dt>Match:</dt>
+        <dd class="meta_match_reason"><%- book.match_reason %></dd>
+      <% } %>
       <% if (book.publisher) { %>
         <dt><input type="checkbox" data-meta-index="<%= index %>" data-meta-value="publisher" checked>Publisher:</dt>
         <dd class="meta_publisher"><%= book.publisher %></dd>
@@ -372,6 +386,12 @@
     'publisher': {{_('Publisher')|safe|tojson}},
     'comments': {{_('Description')|safe|tojson}},
     'source': {{_('Source')|safe|tojson}},
+    'ai_reading': {{_('Reading a bounded excerpt and searching metadata providers...')|safe|tojson}},
+    'provider_search': {{_('Searching metadata providers...')|safe|tojson}},
+    'completed_in': {{_('Completed in {seconds}s')|safe|tojson}},
+    'cached_results': {{_('cached results used')|safe|tojson}},
+    'ai_used': {{_('AI-assisted query')|safe|tojson}},
+    'ai_unavailable': {{_('AI unavailable; provider search still completed')|safe|tojson}},
   };
   var language = '{{ current_user.locale }}';
 

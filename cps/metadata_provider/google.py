@@ -39,10 +39,14 @@ class Google(Metadata):
                 tokens = [quote(t.encode("utf-8")) for t in title_tokens]
                 query = "+".join(tokens)
             try:
-                results = requests.get(Google.SEARCH_URL + query, timeout=15)
+                results = requests.get(Google.SEARCH_URL + query, timeout=(3.05, 5))
                 results.raise_for_status()
-            except Exception as e:
-                log.warning(e)
+            except requests.RequestException as exc:
+                status = getattr(getattr(exc, "response", None), "status_code", None)
+                log.warning("Google metadata search failed (status=%s, error=%s)", status, type(exc).__name__)
+                return []
+            except Exception as exc:
+                log.warning("Google metadata search failed (%s)", type(exc).__name__)
                 return []
             for result in results.json().get("items", []):
                 mr =self._parse_search_result(

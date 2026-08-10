@@ -56,9 +56,9 @@ def fetch_and_apply_metadata(book_id: int, user_enabled: bool = False) -> bool:
         
         # Get provider hierarchy
         try:
-            provider_hierarchy = json.loads(cwa_settings.get('metadata_provider_hierarchy', '["google","douban","dnb","ibdb","comicvine"]'))
+            provider_hierarchy = json.loads(cwa_settings.get('metadata_provider_hierarchy', '["hardcover","openlibrary","google"]'))
         except (json.JSONDecodeError, TypeError):
-            provider_hierarchy = ["google", "douban", "dnb", "ibdb", "comicvine"]
+            provider_hierarchy = ["hardcover", "openlibrary", "google"]
 
         # Global provider enablement map
         enabled_map = _parse_metadata_providers_enabled(
