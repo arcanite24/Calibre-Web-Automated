@@ -9,6 +9,7 @@ import sys
 import os
 from sqlite3 import Error as sqlError
 import re
+import json
 from datetime import datetime
 
 from tabulate import tabulate
@@ -19,7 +20,9 @@ class CWA_DB:
         self.verbose = verbose
 
         self.db_file = "cwa.db"
-        self.db_path = "/config/"
+        self.db_path = os.environ.get("CWA_DB_PATH", "/config/")
+        if not self.db_path.endswith(os.sep):
+            self.db_path += os.sep
         self.con, self.cur = self.connect_to_db() # type: ignore
 
         # Support both Docker and CI environments for schema path
@@ -34,6 +37,7 @@ class CWA_DB:
             "cwa_duplicate_cache",
             "cwa_duplicate_book_keys",
             "cwa_duplicate_resolutions",
+            "cwa_acquisition_jobs",
         ]
         self.tables, self.schema = self.make_tables()
 
@@ -2545,6 +2549,242 @@ class CWA_DB:
         except Exception as e:
             print(f"[cwa-db] Error getting resolution history: {e}")
             return []
+
+    # ------------------------------------------------------------------
+    # External-source acquisition jobs
+    # ------------------------------------------------------------------
+
+    _ACQUISITION_TRANSITIONS = {
+        "queued": {"resolving", "cancelling", "cancelled", "failed"},
+        "resolving": {"fetching_metadata", "cancelling", "failed"},
+        "fetching_metadata": {"downloading", "validating", "cancelling", "failed"},
+        "downloading": {"validating", "cancelling", "failed"},
+        "validating": {"staged", "quarantined", "failed"},
+        "staged": {"ingesting", "cancelling", "failed"},
+        "ingesting": {"imported", "failed"},
+        "cancelling": {"cancelled", "failed"},
+        "failed": {"queued"},
+        "cancelled": {"queued"},
+        "quarantined": {"queued"},
+        "imported": set(),
+    }
+
+    _ACQUISITION_UPDATE_FIELDS = {
+        "acquisition_type",
+        "transport_name",
+        "transport_job_id",
+        "progress_percent",
+        "bytes_completed",
+        "bytes_total",
+        "staging_relpath",
+        "sha256",
+        "ingest_filename",
+        "final_book_id",
+        "cancel_requested",
+        "retry_count",
+        "error_code",
+        "error_message",
+        "completed_at",
+    }
+
+    @staticmethod
+    def _acquisition_timestamp() -> str:
+        return datetime.now().astimezone().isoformat(timespec="seconds")
+
+    def _acquisition_row(self, row, description=None):
+        if row is None:
+            return None
+        headers = [column[0] for column in (description or self.cur.description)]
+        result = dict(zip(headers, row))
+        for key, fallback in (("authors_json", []), ("metadata_json", {})):
+            try:
+                result[key.removesuffix("_json")] = json.loads(result.get(key) or "")
+            except (TypeError, json.JSONDecodeError):
+                result[key.removesuffix("_json")] = fallback
+            result.pop(key, None)
+        result["cancel_requested"] = bool(result.get("cancel_requested"))
+        return result
+
+    def create_acquisition_job(
+        self,
+        *,
+        job_id: str,
+        user_id: int,
+        user_name: str,
+        source_id: str,
+        source_item_id: str,
+        adapter_version: str,
+        canonical_url: str,
+        title: str,
+        authors: list[str] | tuple[str, ...],
+        metadata: dict,
+    ) -> tuple[dict, bool]:
+        """Create an idempotent active job and return ``(job, created)``."""
+        timestamp = self._acquisition_timestamp()
+        try:
+            self.cur.execute(
+                """
+                INSERT INTO cwa_acquisition_jobs (
+                    id, created_by_user_id, created_by_user_name, source_id,
+                    source_item_id, adapter_version, canonical_url, title,
+                    authors_json, metadata_json, state, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?)
+                """,
+                (
+                    job_id,
+                    int(user_id),
+                    user_name,
+                    source_id,
+                    source_item_id,
+                    adapter_version,
+                    canonical_url,
+                    title,
+                    json.dumps(list(authors), ensure_ascii=False),
+                    json.dumps(metadata, ensure_ascii=False, separators=(",", ":")),
+                    timestamp,
+                    timestamp,
+                ),
+            )
+            self.con.commit()
+            return self.get_acquisition_job(job_id), True
+        except sqlite3.IntegrityError:
+            self.con.rollback()
+            self.cur.execute(
+                """
+                SELECT * FROM cwa_acquisition_jobs
+                WHERE source_id = ? AND source_item_id = ?
+                  AND state NOT IN ('imported', 'failed', 'cancelled', 'quarantined')
+                ORDER BY created_at DESC LIMIT 1
+                """,
+                (source_id, source_item_id),
+            )
+            existing = self._acquisition_row(self.cur.fetchone())
+            if existing is None:
+                raise
+            return existing, False
+
+    def get_acquisition_job(self, job_id: str) -> dict | None:
+        self.cur.execute("SELECT * FROM cwa_acquisition_jobs WHERE id = ?", (job_id,))
+        return self._acquisition_row(self.cur.fetchone())
+
+    def list_acquisition_jobs(self, *, user_id: int | None = None, limit: int = 100) -> list[dict]:
+        bounded_limit = max(1, min(int(limit), 500))
+        if user_id is None:
+            self.cur.execute(
+                "SELECT * FROM cwa_acquisition_jobs ORDER BY created_at DESC LIMIT ?",
+                (bounded_limit,),
+            )
+        else:
+            self.cur.execute(
+                """
+                SELECT * FROM cwa_acquisition_jobs
+                WHERE created_by_user_id = ? ORDER BY created_at DESC LIMIT ?
+                """,
+                (int(user_id), bounded_limit),
+            )
+        description = self.cur.description
+        return [self._acquisition_row(row, description) for row in self.cur.fetchall()]
+
+    def find_imported_acquisition_by_sha256(self, sha256: str, *, exclude_job_id: str | None = None) -> dict | None:
+        query = "SELECT * FROM cwa_acquisition_jobs WHERE state = 'imported' AND sha256 = ?"
+        values = [sha256]
+        if exclude_job_id:
+            query += " AND id != ?"
+            values.append(exclude_job_id)
+        query += " ORDER BY completed_at DESC LIMIT 1"
+        self.cur.execute(query, values)
+        return self._acquisition_row(self.cur.fetchone())
+
+    def transition_acquisition_job(self, job_id: str, new_state: str, **updates) -> dict:
+        job = self.get_acquisition_job(job_id)
+        if job is None:
+            raise KeyError(job_id)
+        current_state = job["state"]
+        allowed_states = self._ACQUISITION_TRANSITIONS.get(current_state, set())
+        if new_state not in allowed_states:
+            raise ValueError(f"Invalid acquisition transition: {current_state} -> {new_state}")
+        unknown_fields = set(updates) - self._ACQUISITION_UPDATE_FIELDS
+        if unknown_fields:
+            raise ValueError(f"Invalid acquisition update fields: {sorted(unknown_fields)}")
+
+        timestamp = self._acquisition_timestamp()
+        assignments = ["state = ?", "state_version = state_version + 1", "updated_at = ?"]
+        values = [new_state, timestamp]
+        for field, value in updates.items():
+            assignments.append(f"{field} = ?")
+            values.append(value)
+        if new_state in {"imported", "failed", "cancelled", "quarantined"} and "completed_at" not in updates:
+            assignments.append("completed_at = ?")
+            values.append(timestamp)
+        if new_state == "queued":
+            assignments.extend(
+                [
+                    "completed_at = NULL",
+                    "cancel_requested = 0",
+                    "error_code = NULL",
+                    "error_message = NULL",
+                    "retry_count = retry_count + 1",
+                ]
+            )
+
+        values.extend([job_id, current_state, int(job["state_version"])])
+        self.cur.execute(
+            f"""
+            UPDATE cwa_acquisition_jobs SET {', '.join(assignments)}
+            WHERE id = ? AND state = ? AND state_version = ?
+            """,
+            values,
+        )
+        if self.cur.rowcount != 1:
+            self.con.rollback()
+            raise RuntimeError("Acquisition job changed concurrently")
+        self.con.commit()
+        return self.get_acquisition_job(job_id)
+
+    def update_acquisition_progress(
+        self,
+        job_id: str,
+        *,
+        progress_percent: float,
+        bytes_completed: int,
+        bytes_total: int,
+    ) -> dict:
+        job = self.get_acquisition_job(job_id)
+        if job is None:
+            raise KeyError(job_id)
+        if job["state"] not in {"fetching_metadata", "downloading"}:
+            raise ValueError("Progress may only be updated for an active transport job")
+        progress = max(0.0, min(float(progress_percent), 100.0))
+        completed = max(0, int(bytes_completed))
+        total = max(0, int(bytes_total))
+        if total and completed > total:
+            completed = total
+        self.cur.execute(
+            """
+            UPDATE cwa_acquisition_jobs
+            SET progress_percent = ?, bytes_completed = ?, bytes_total = ?,
+                state_version = state_version + 1, updated_at = ?
+            WHERE id = ? AND state_version = ?
+            """,
+            (progress, completed, total, self._acquisition_timestamp(), job_id, int(job["state_version"])),
+        )
+        if self.cur.rowcount != 1:
+            self.con.rollback()
+            raise RuntimeError("Acquisition job changed concurrently")
+        self.con.commit()
+        return self.get_acquisition_job(job_id)
+
+    def request_acquisition_cancel(self, job_id: str) -> dict:
+        job = self.get_acquisition_job(job_id)
+        if job is None:
+            raise KeyError(job_id)
+        if job["state"] in {"imported", "failed", "cancelled", "quarantined"}:
+            raise ValueError("Completed acquisition jobs cannot be cancelled")
+        if job["state"] == "queued":
+            return self.transition_acquisition_job(job_id, "cancelled", cancel_requested=1)
+        if job["state"] == "cancelling":
+            return job
+        return self.transition_acquisition_job(job_id, "cancelling", cancel_requested=1)
 
 
 def main():

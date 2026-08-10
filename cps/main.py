@@ -34,6 +34,9 @@ def main():
     from .remotelogin import remotelogin
     from .progress_syncing.protocols.kosync import kosync
     from .duplicates import duplicates
+    from .external_sources.routes import external_sources, initialize_source_registry
+    from .external_sources.registry import source_registry
+    from .external_sources.worker import start_acquisition_worker
     try:
         from .kobo import kobo, get_kobo_activated
         from .kobo_auth import kobo_auth
@@ -83,6 +86,9 @@ def main():
     app.register_blueprint(editbook)
     app.register_blueprint(kosync)
     app.register_blueprint(duplicates)
+    app.register_blueprint(external_sources)
+    initialize_source_registry()
+    start_acquisition_worker(source_registry)
     if kobo_available:
         app.register_blueprint(kobo)
         app.register_blueprint(kobo_auth)

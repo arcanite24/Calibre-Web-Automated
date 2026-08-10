@@ -15,6 +15,8 @@ import shutil
 import sqlite3
 import fcntl
 import threading
+import hashlib
+import uuid
 from datetime import datetime
 from pathlib import Path
 
@@ -1348,6 +1350,83 @@ class NewBookProcessor:
             print(f"[ingest-processor] An error occurred while attempting to recursively set ownership of {self.library_dir} to abc:abc. See the following error:\n{e}", flush=True)
 
 
+def _validate_external_acquisition_manifest(nbp, filepath: str, manifest: dict) -> tuple[dict | None, str | None]:
+    """Bind an ingest sidecar to exactly one already-validated acquisition job."""
+    try:
+        job_id = str(uuid.UUID(str(manifest.get("job_id", ""))))
+    except (ValueError, TypeError, AttributeError):
+        return None, "External acquisition manifest has an invalid job ID"
+    job = nbp.db.get_acquisition_job(job_id)
+    if not job or job.get("state") != "ingesting":
+        return None, "External acquisition job is missing or not awaiting ingest"
+    if job.get("ingest_filename") != os.path.basename(filepath):
+        return None, "External acquisition filename does not match its job"
+    if job.get("source_id") != manifest.get("source_id"):
+        return None, "External acquisition source does not match its job"
+    expected_sha = str(job.get("sha256") or "").casefold()
+    manifest_sha = str(manifest.get("sha256") or "").casefold()
+    if len(expected_sha) != 64 or expected_sha != manifest_sha:
+        return None, "External acquisition checksum metadata does not match its job"
+    digest = hashlib.sha256()
+    try:
+        with open(filepath, "rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+    except OSError:
+        return None, "External acquisition file could not be read for checksum validation"
+    if digest.hexdigest() != expected_sha:
+        return None, "External acquisition file changed after validation"
+    return job, None
+
+
+def _finish_external_acquisition(nbp, filepath: str, manifest_path: str, manifest: dict) -> None:
+    job_id = str(manifest["job_id"])
+    success = nbp.last_added_book_id is not None
+    try:
+        if success:
+            imported_job = nbp.db.transition_acquisition_job(
+                job_id,
+                "imported",
+                final_book_id=int(nbp.last_added_book_id),
+                ingest_filename=os.path.basename(filepath),
+                progress_percent=100,
+            )
+            nbp.db.log_activity(
+                user_id=imported_job["created_by_user_id"],
+                user_name=imported_job["created_by_user_name"],
+                event_type="EXTERNAL_ACQUISITION_IMPORTED",
+                item_id=int(nbp.last_added_book_id),
+                item_title=imported_job["title"],
+                extra_data={"job_id": job_id, "source_id": imported_job["source_id"]},
+            )
+            print(
+                f"[ingest-processor] External acquisition job {job_id} imported as book id={nbp.last_added_book_id}",
+                flush=True,
+            )
+        else:
+            nbp.db.transition_acquisition_job(
+                job_id,
+                "failed",
+                error_code="ingest_failed",
+                error_message="CWA ingest did not return a Calibre book ID",
+            )
+    except Exception as exc:
+        print(f"[ingest-processor] ERROR: Failed updating external acquisition job {job_id}: {exc}", flush=True)
+        success = False
+    try:
+        if success:
+            os.remove(manifest_path)
+            staging_root = Path(os.getenv("CWA_EXTERNAL_STAGING_ROOT", "/external-downloads/jobs")).resolve()
+            staging_job = (staging_root / str(uuid.UUID(job_id))).resolve()
+            if staging_job.parent == staging_root and staging_job.exists():
+                shutil.rmtree(staging_job)
+        else:
+            failed_path = manifest_path.replace(".cwa.json", ".cwa.failed.json")
+            os.replace(manifest_path, failed_path)
+    except OSError as exc:
+        print(f"[ingest-processor] WARN: Failed cleaning external acquisition manifest: {exc}", flush=True)
+
+
 def main(filepath=None):
     """Checks if filepath is a directory. If it is, main will be ran on every file in the given directory
     Inotifywait won't detect files inside folders if the folder was moved rather than copied"""
@@ -1364,6 +1443,8 @@ def main(filepath=None):
 
     nbp = None
     skip_delete = False
+    external_acquisition_manifest = None
+    external_acquisition_manifest_path = None
     try:
         ##############################################################################################
         # Truncates the filename if it is too long
@@ -1454,6 +1535,25 @@ def main(filepath=None):
                     nbp.set_library_permissions()
                     nbp.delete_current_file()
                     return 0
+                elif action == "external_acquisition":
+                    job, validation_error = _validate_external_acquisition_manifest(nbp, filepath, manifest)
+                    if validation_error:
+                        print(f"[ingest-processor] ERROR: {validation_error}", flush=True)
+                        try:
+                            if job and job.get("state") == "ingesting":
+                                nbp.db.transition_acquisition_job(
+                                    job["id"],
+                                    "failed",
+                                    error_code="ingest_manifest_invalid",
+                                    error_message=validation_error,
+                                )
+                            nbp.backup(filepath, backup_type="failed")
+                            os.replace(manifest_path, manifest_path.replace(".cwa.json", ".cwa.failed.json"))
+                        except Exception as e:
+                            print(f"[ingest-processor] WARN: Failed preserving rejected manifest: {e}", flush=True)
+                        return 0
+                    external_acquisition_manifest = manifest
+                    external_acquisition_manifest_path = manifest_path
         except Exception as e:
             print(f"[ingest-processor] Error processing manifest file: {e}", flush=True)
             # Continue with normal processing if manifest handling fails
@@ -1519,6 +1619,13 @@ def main(filepath=None):
             else:
                 print(f"[ingest-processor]: Cannot convert {nbp.filepath}. {nbp.input_format} is currently unsupported / is not a known ebook format.", flush=True)
 
+        if external_acquisition_manifest and external_acquisition_manifest_path:
+            _finish_external_acquisition(
+                nbp,
+                filepath,
+                external_acquisition_manifest_path,
+                external_acquisition_manifest,
+            )
         return 0
 
     except Exception as e:

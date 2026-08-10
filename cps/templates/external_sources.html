@@ -1,0 +1,326 @@
+{% extends "layout.html" %}
+
+{% block header %}
+<style>
+  .external-source-shell { max-width: 1180px; margin: 0 auto; }
+  .external-source-panel { background: rgba(24, 35, 44, 0.72); border-radius: 12px; padding: 22px; margin-bottom: 22px; }
+  .external-source-list { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+  .external-source-choice { background: rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 8px 12px; }
+  .external-source-choice input { margin-right: 7px; }
+  .external-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+  .external-result { background: rgba(24, 35, 44, 0.72); border-radius: 12px; padding: 16px; display: flex; gap: 14px; min-height: 176px; }
+  .external-result-cover { width: 86px; height: 128px; border-radius: 6px; object-fit: cover; background: rgba(255, 255, 255, 0.08); flex: 0 0 auto; }
+  .external-result-body { min-width: 0; flex: 1; }
+  .external-result-title { font-size: 18px; font-weight: 600; margin: 0 0 6px; overflow-wrap: anywhere; }
+  .external-result-meta { color: #bbb; font-size: 13px; margin-bottom: 7px; }
+  .external-result-source { display: inline-block; border-radius: 999px; background: #337ab7; color: white; padding: 2px 8px; font-size: 11px; margin-bottom: 8px; }
+  .external-source-status { display: none; margin-top: 16px; }
+  .external-source-empty { text-align: center; padding: 45px 20px; color: #aaa; }
+  .external-source-failures { margin-bottom: 16px; }
+  .external-jobs { margin-top: 28px; }
+  .external-job { background: rgba(24, 35, 44, 0.72); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
+  .external-job-header { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .external-job-state { text-transform: capitalize; color: #ffc200; }
+  .external-job-progress { height: 7px; margin: 10px 0; background: rgba(255, 255, 255, 0.1); border-radius: 7px; overflow: hidden; }
+  .external-job-progress > span { display: block; height: 100%; background: #337ab7; }
+  @media (max-width: 520px) {
+    .external-results { grid-template-columns: 1fr; }
+    .external-result-cover { width: 70px; height: 104px; }
+  }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="external-source-shell">
+  <div class="external-source-panel">
+    <h2><span class="glyphicon glyphicon-cloud-download"></span> {{ _('External Book Sources') }}</h2>
+    <p class="text-muted">
+      {{ _('Search enabled external catalogs. Your query is sent only to the sources you select. Acquire only books you are legally permitted to download and retain.') }}
+    </p>
+
+    {% if sources %}
+    <form id="external-source-search-form">
+      <div class="form-group">
+        <label for="external-source-query">{{ _('Title, author, or series') }}</label>
+        <div class="input-group">
+          <input class="form-control" id="external-source-query" name="query" minlength="2" maxlength="200" required autocomplete="off">
+          <span class="input-group-btn">
+            <button class="btn btn-primary" id="external-source-search-button" type="submit">
+              <span class="glyphicon glyphicon-search"></span> {{ _('Search sources') }}
+            </button>
+          </span>
+        </div>
+      </div>
+      <div class="external-source-list" aria-label="{{ _('External sources') }}">
+        {% for source in sources %}
+        <label class="external-source-choice">
+          <input type="checkbox" name="sources" value="{{ source.id }}" checked>
+          {{ source.name }}
+        </label>
+        {% endfor %}
+      </div>
+    </form>
+    {% else %}
+      <div class="alert alert-warning">
+        {{ _('No external sources are enabled. An administrator must configure CWA_EXTERNAL_SOURCE_IDS before this feature can contact a catalog.') }}
+      </div>
+    {% endif %}
+
+    <div id="external-source-status" class="external-source-status alert" role="status" aria-live="polite"></div>
+  </div>
+
+  <div id="external-source-failures" class="external-source-failures"></div>
+  <div id="external-source-results" class="external-results"></div>
+  <div id="external-source-empty" class="external-source-empty">
+    {{ _('Select sources and enter a query to search external catalogs.') }}
+  </div>
+
+  {% if acquisition_enabled %}
+  <section class="external-jobs" aria-labelledby="external-jobs-heading">
+    <h3 id="external-jobs-heading">{{ _('Acquisition jobs') }}</h3>
+    <div id="external-jobs-list"><p class="text-muted">{{ _('No acquisition jobs yet.') }}</p></div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block js %}
+<script>
+(function () {
+  'use strict';
+
+  const form = document.getElementById('external-source-search-form');
+  if (!form) return;
+
+  const searchButton = document.getElementById('external-source-search-button');
+  const resultsElement = document.getElementById('external-source-results');
+  const failuresElement = document.getElementById('external-source-failures');
+  const emptyElement = document.getElementById('external-source-empty');
+  const statusElement = document.getElementById('external-source-status');
+  const csrfToken = document.querySelector('input[name="csrf_token"]').value;
+  const sourceNames = {{ sources | map(attribute='name') | list | tojson }};
+  const sourceIds = {{ sources | map(attribute='id') | list | tojson }};
+  const sourceNameById = Object.fromEntries(sourceIds.map((id, index) => [id, sourceNames[index]]));
+  const acquisitionEnabled = {{ acquisition_enabled | tojson }};
+  const acquisitionsUrl = '{{ url_for("external_sources.list_acquisitions") }}';
+
+  function setStatus(message, level) {
+    statusElement.textContent = message;
+    statusElement.className = 'external-source-status alert alert-' + level;
+    statusElement.style.display = 'block';
+  }
+
+  function clearResults() {
+    resultsElement.replaceChildren();
+    failuresElement.replaceChildren();
+    emptyElement.style.display = 'none';
+  }
+
+  function textElement(tag, className, value) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    element.textContent = value || '';
+    return element;
+  }
+
+  function renderResult(item) {
+    const card = document.createElement('article');
+    card.className = 'external-result';
+
+    if (item.cover_url) {
+      const cover = document.createElement('img');
+      cover.className = 'external-result-cover';
+      cover.src = item.cover_url;
+      cover.alt = '';
+      cover.loading = 'lazy';
+      cover.referrerPolicy = 'no-referrer';
+      card.appendChild(cover);
+    }
+
+    const body = document.createElement('div');
+    body.className = 'external-result-body';
+    body.appendChild(textElement('span', 'external-result-source', sourceNameById[item.source_id] || item.source_id));
+    body.appendChild(textElement('h3', 'external-result-title', item.title));
+    body.appendChild(textElement('div', 'external-result-meta', (item.authors || []).join(', ') || '{{ _('Unknown author') }}'));
+
+    const details = [];
+    if (item.language) details.push(item.language);
+    if (item.publication_year) details.push(String(item.publication_year));
+    if (item.formats && item.formats.length) details.push(item.formats.map(value => value.toUpperCase()).join(', '));
+    body.appendChild(textElement('div', 'external-result-meta', details.join(' · ')));
+
+    const sourceLink = document.createElement('a');
+    sourceLink.className = 'btn btn-default btn-sm';
+    sourceLink.href = item.canonical_url;
+    sourceLink.target = '_blank';
+    sourceLink.rel = 'noopener noreferrer';
+    sourceLink.textContent = '{{ _('View at source') }}';
+    body.appendChild(sourceLink);
+
+    const addButton = document.createElement('button');
+    addButton.className = 'btn btn-primary btn-sm';
+    addButton.style.marginLeft = '7px';
+    addButton.type = 'button';
+    addButton.disabled = !acquisitionEnabled;
+    addButton.title = acquisitionEnabled ? '{{ _('Create an acquisition job') }}' : '{{ _('You do not have acquisition permission') }}';
+    addButton.textContent = '{{ _('Add to library') }}';
+    addButton.addEventListener('click', function () { createAcquisition(item, addButton); });
+    body.appendChild(addButton);
+
+    card.appendChild(body);
+    resultsElement.appendChild(card);
+  }
+
+  function renderFailures(failures) {
+    failures.forEach(failure => {
+      const alert = textElement('div', 'alert alert-warning',
+        (sourceNameById[failure.source_id] || failure.source_id) + ': ' + failure.message);
+      failuresElement.appendChild(alert);
+    });
+  }
+
+  async function createAcquisition(item, button) {
+    if (!acquisitionEnabled) return;
+    const confirmed = window.confirm(
+      '{{ _('Acquire this book from the selected external source? Continue only if you are legally permitted to download and retain it.') }}'
+    );
+    if (!confirmed) return;
+    button.disabled = true;
+    try {
+      const response = await fetch(acquisitionsUrl, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+        body: JSON.stringify({source_id: item.source_id, source_item_id: item.source_item_id})
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || '{{ _('Could not create acquisition job.') }}');
+      setStatus(data.created ? '{{ _('Acquisition job queued.') }}' : '{{ _('This item already has an active acquisition job.') }}', 'success');
+      await refreshJobs();
+    } catch (error) {
+      setStatus(error.message || '{{ _('Could not create acquisition job.') }}', 'danger');
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function jobAction(label, endpoint, jobId) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-default btn-xs';
+    button.textContent = label;
+    button.addEventListener('click', async function () {
+      button.disabled = true;
+      try {
+        const response = await fetch(acquisitionsUrl + '/' + encodeURIComponent(jobId) + '/' + endpoint, {
+          method: 'POST', credentials: 'same-origin', headers: {'X-CSRFToken': csrfToken}
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || '{{ _('Job update failed.') }}');
+        await refreshJobs();
+      } catch (error) {
+        setStatus(error.message || '{{ _('Job update failed.') }}', 'danger');
+      } finally {
+        button.disabled = false;
+      }
+    });
+    return button;
+  }
+
+  function renderJobs(jobs) {
+    const container = document.getElementById('external-jobs-list');
+    if (!container) return;
+    container.replaceChildren();
+    if (!jobs.length) {
+      container.appendChild(textElement('p', 'text-muted', '{{ _('No acquisition jobs yet.') }}'));
+      return;
+    }
+    jobs.forEach(job => {
+      const card = document.createElement('article');
+      card.className = 'external-job';
+      const header = document.createElement('div');
+      header.className = 'external-job-header';
+      header.appendChild(textElement('strong', '', job.title));
+      header.appendChild(textElement('span', 'external-job-state', String(job.state || '').replaceAll('_', ' ')));
+      card.appendChild(header);
+      card.appendChild(textElement('div', 'external-result-meta', (job.authors || []).join(', ') + ' · ' + (sourceNameById[job.source_id] || job.source_id)));
+      const progress = document.createElement('div');
+      progress.className = 'external-job-progress';
+      const progressBar = document.createElement('span');
+      progressBar.style.width = Math.max(0, Math.min(100, Number(job.progress_percent || 0))) + '%';
+      progress.appendChild(progressBar);
+      card.appendChild(progress);
+      if (job.error_message) card.appendChild(textElement('div', 'text-danger', job.error_message));
+      if (!['imported', 'failed', 'cancelled', 'quarantined'].includes(job.state)) {
+        card.appendChild(jobAction('{{ _('Cancel') }}', 'cancel', job.id));
+      } else if (['failed', 'cancelled', 'quarantined'].includes(job.state)) {
+        card.appendChild(jobAction('{{ _('Retry') }}', 'retry', job.id));
+      }
+      card.appendChild(textElement('small', 'text-muted', ' ' + (job.updated_at || '')));
+      container.appendChild(card);
+    });
+  }
+
+  async function refreshJobs() {
+    if (!acquisitionEnabled) return;
+    try {
+      const response = await fetch(acquisitionsUrl + '?limit=50', {credentials: 'same-origin'});
+      if (!response.ok) return;
+      const data = await response.json();
+      renderJobs(data.jobs || []);
+    } catch (error) {
+      console.debug('Acquisition job refresh failed', error);
+    }
+  }
+
+  form.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    const query = document.getElementById('external-source-query').value.trim();
+    const sources = Array.from(form.querySelectorAll('input[name="sources"]:checked')).map(input => input.value);
+    if (query.length < 2) {
+      setStatus('{{ _('Enter at least two characters.') }}', 'warning');
+      return;
+    }
+    if (!sources.length) {
+      setStatus('{{ _('Select at least one source.') }}', 'warning');
+      return;
+    }
+
+    clearResults();
+    searchButton.disabled = true;
+    setStatus('{{ _('Searching external sources…') }}', 'info');
+    try {
+      const response = await fetch('{{ url_for("external_sources.api_search") }}', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+        body: JSON.stringify({query: query, sources: sources, page_size: 20})
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || '{{ _('External search failed.') }}');
+
+      let resultCount = 0;
+      (data.sources || []).forEach(page => {
+        (page.results || []).forEach(renderResult);
+        resultCount += (page.results || []).length;
+      });
+      renderFailures(data.failures || []);
+      if (!resultCount) {
+        emptyElement.textContent = '{{ _('No external results found.') }}';
+        emptyElement.style.display = 'block';
+      }
+      setStatus(resultCount + ' {{ _('external results found') }}', 'success');
+    } catch (error) {
+      emptyElement.textContent = '{{ _('External search could not be completed.') }}';
+      emptyElement.style.display = 'block';
+      setStatus(error.message || '{{ _('External search failed.') }}', 'danger');
+    } finally {
+      searchButton.disabled = false;
+    }
+  });
+
+  refreshJobs();
+  if (acquisitionEnabled) window.setInterval(refreshJobs, 5000);
+})();
+</script>
+{% endblock %}

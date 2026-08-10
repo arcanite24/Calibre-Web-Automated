@@ -214,3 +214,46 @@ CREATE TABLE IF NOT EXISTS cwa_duplicate_resolutions (
 
 CREATE INDEX IF NOT EXISTS idx_duplicate_resolutions_timestamp ON cwa_duplicate_resolutions(timestamp);
 CREATE INDEX IF NOT EXISTS idx_duplicate_resolutions_group_hash ON cwa_duplicate_resolutions(group_hash);
+
+-- External-source acquisition jobs. Acquisition URIs are deliberately not
+-- stored here. The source adapter re-resolves them immediately before a
+-- transport submission.
+CREATE TABLE IF NOT EXISTS cwa_acquisition_jobs (
+    id TEXT PRIMARY KEY NOT NULL,
+    created_by_user_id INTEGER NOT NULL,
+    created_by_user_name TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    source_item_id TEXT NOT NULL,
+    adapter_version TEXT NOT NULL,
+    canonical_url TEXT NOT NULL,
+    title TEXT NOT NULL,
+    authors_json TEXT NOT NULL DEFAULT '[]',
+    metadata_json TEXT NOT NULL DEFAULT '{}',
+    acquisition_type TEXT,
+    transport_name TEXT,
+    transport_job_id TEXT,
+    state TEXT NOT NULL DEFAULT 'queued',
+    state_version INTEGER NOT NULL DEFAULT 0,
+    progress_percent REAL NOT NULL DEFAULT 0,
+    bytes_completed INTEGER NOT NULL DEFAULT 0,
+    bytes_total INTEGER NOT NULL DEFAULT 0,
+    staging_relpath TEXT,
+    sha256 TEXT,
+    ingest_filename TEXT,
+    final_book_id INTEGER,
+    cancel_requested INTEGER NOT NULL DEFAULT 0,
+    retry_count INTEGER NOT NULL DEFAULT 0,
+    error_code TEXT,
+    error_message TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    completed_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_acquisition_jobs_user_created
+    ON cwa_acquisition_jobs(created_by_user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_acquisition_jobs_state_updated
+    ON cwa_acquisition_jobs(state, updated_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_acquisition_jobs_active_item
+    ON cwa_acquisition_jobs(source_id, source_item_id)
+    WHERE state NOT IN ('imported', 'failed', 'cancelled', 'quarantined');

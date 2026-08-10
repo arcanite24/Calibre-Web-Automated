@@ -443,6 +443,16 @@
           <input type="checkbox" name="edit_shelf_role" id="edit_shelf_role" {% if content.role_edit_shelfs() %}checked{% endif %} style="accent-color: var(--color-secondary);">
           <label for="edit_shelf_role">{{_('Allow Editing Public Shelves')}}</label>
         </div>
+
+        <div>
+          <input type="checkbox" name="external_search_role" id="external_search_role" {% if content.role_external_search() %}checked{% endif %} style="accent-color: var(--color-secondary);">
+          <label for="external_search_role">{{_('Search External Sources')}}</label>
+        </div>
+
+        <div>
+          <input type="checkbox" name="external_acquire_role" id="external_acquire_role" {% if content.role_external_acquire() %}checked{% endif %} style="accent-color: var(--color-secondary);">
+          <label for="external_acquire_role">{{_('Acquire from External Sources')}}</label>
+        </div>
         {% endif %}
       </div>
     </div>

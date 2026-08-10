@@ -149,6 +149,8 @@
             {{ user_checkbox_row("role", "edit_role", _('Edit'), visiblility, all_roles)}}
             {{ user_checkbox_row("role", "delete_role", _('Delete'), visiblility, all_roles)}}
             {{ user_checkbox_row("role", "edit_shelf_role", _('Edit Public Shelves'), visiblility, all_roles)}}
+            {{ user_checkbox_row("role", "external_search_role", _('External Search'), visiblility, all_roles)}}
+            {{ user_checkbox_row("role", "external_acquire_role", _('External Acquire'), visiblility, all_roles)}}
             {%  if kobo_support %}
             {{ user_single_checkbox_row("kobo_only_shelves_sync", _('Sync selected Shelves with Kobo'))}}
             {%  endif %}

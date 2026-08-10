@@ -335,8 +335,10 @@ class TestCWADBErrorHandling:
     
     def test_handles_missing_database_gracefully(self, tmp_path, monkeypatch):
         """Verify graceful handling when database doesn't exist."""
-        # Point to non-existent path
-        monkeypatch.setenv('CWA_DB_PATH', str(tmp_path / "nonexistent"))
+        # The configured directory exists, but the database file does not.
+        db_directory = tmp_path / "empty-db-directory"
+        db_directory.mkdir()
+        monkeypatch.setenv('CWA_DB_PATH', str(db_directory))
         
         # This should create the database, not crash
         db = CWA_DB(verbose=False)

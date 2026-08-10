@@ -270,6 +270,12 @@ class ConfigSQL(object):
     def role_viewer(self):
         return self._has_role(constants.ROLE_VIEWER)
 
+    def role_external_search(self):
+        return self.role_admin() or self._has_role(constants.ROLE_EXTERNAL_SEARCH)
+
+    def role_external_acquire(self):
+        return self.role_admin() or self._has_role(constants.ROLE_EXTERNAL_ACQUIRE)
+
     def role_upload(self):
         return self._has_role(constants.ROLE_UPLOAD)
 
