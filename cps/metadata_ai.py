@@ -8,6 +8,8 @@ import json
 import os
 import posixpath
 import re
+import subprocess
+import sys
 import time
 import warnings
 import zipfile
@@ -209,15 +211,50 @@ INFERENCE_SCHEMA: Dict[str, Any] = {
 class OpenRouterMetadataClient:
     endpoint = "https://openrouter.ai/api/v1/chat/completions"
 
-    def __init__(self, post: Any = requests.post):
+    def __init__(self, post: Any = None, worker_path: Optional[Path] = None):
         self._post = post
+        self._worker_path = worker_path or (Path(__file__).resolve().parents[1] / "scripts" / "openrouter_metadata_worker.py")
         self._cache: Dict[str, tuple[float, Dict[str, Any]]] = {}
+
+    def _request_content(self, payload: Dict[str, Any], api_key: str, hard_timeout: float) -> Any:
+        if self._post is not None:
+            response = self._post(
+                self.endpoint,
+                headers={
+                    "Authorization": "Bearer " + api_key,
+                    "Content-Type": "application/json",
+                    "HTTP-Referer": "https://books.multivac.club/",
+                    "X-Title": "Calibre-Web Automated metadata inference",
+                },
+                json=payload,
+                timeout=(3.05, hard_timeout),
+            )
+            response.raise_for_status()
+            return response.json()["choices"][0]["message"]["content"]
+
+        try:
+            completed = subprocess.run(
+                [sys.executable, str(self._worker_path)],
+                input=json.dumps({"payload": payload, "read_timeout_seconds": hard_timeout}),
+                text=True,
+                capture_output=True,
+                timeout=hard_timeout,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            raise MetadataAIUnavailable("OpenRouter metadata inference exceeded its wall-clock deadline") from None
+        if completed.returncode != 0 or not completed.stdout:
+            raise MetadataAIUnavailable("OpenRouter metadata inference worker failed")
+        try:
+            return json.loads(completed.stdout)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            raise MetadataAIUnavailable("OpenRouter metadata inference worker returned invalid output") from None
 
     def infer(self, excerpt: BookExcerpt, current: Mapping[str, Any]) -> Dict[str, Any]:
         api_key = os.getenv("OPENROUTER_API_KEY", "").strip()
         if not api_key:
             raise MetadataAIUnavailable("OpenRouter is not configured")
-        model = os.getenv("OPENROUTER_METADATA_MODEL", "~deepseek/deepseek-v4-flash-latest").strip()
+        model = os.getenv("OPENROUTER_METADATA_MODEL", "deepseek/deepseek-v4-flash-0731").strip()
         cache_key = hashlib.sha256(
             (excerpt.digest + model + json.dumps(dict(current), sort_keys=True, default=str)).encode("utf-8")
         ).hexdigest()
@@ -239,6 +276,7 @@ class OpenRouterMetadataClient:
                 {"role": "system", "content": "You are a careful multilingual book cataloger. Never fabricate bibliographic facts."},
                 {"role": "user", "content": prompt},
             ],
+            "reasoning": {"enabled": False, "exclude": True},
             "temperature": 0,
             "max_tokens": 900,
             "provider": {"require_parameters": True, "data_collection": "deny", "zdr": True},
@@ -247,22 +285,12 @@ class OpenRouterMetadataClient:
                 "json_schema": {"name": "book_metadata", "strict": True, "schema": INFERENCE_SCHEMA},
             },
         }
+        hard_timeout = max(2.0, min(30.0, float(os.getenv("CWA_METADATA_AI_TIMEOUT_SECONDS", "12"))))
         try:
-            response = self._post(
-                self.endpoint,
-                headers={
-                    "Authorization": "Bearer " + api_key,
-                    "Content-Type": "application/json",
-                    "HTTP-Referer": "https://books.multivac.club/",
-                    "X-Title": "Calibre-Web Automated metadata inference",
-                },
-                json=payload,
-                timeout=(3.05, float(os.getenv("CWA_METADATA_AI_TIMEOUT_SECONDS", "12"))),
-            )
-            response.raise_for_status()
-            body = response.json()
-            content = body["choices"][0]["message"]["content"]
+            content = self._request_content(payload, api_key, hard_timeout)
             result = content if isinstance(content, dict) else json.loads(content)
+        except MetadataAIUnavailable:
+            raise
         except (requests.RequestException, KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError) as exc:
             raise MetadataAIUnavailable("OpenRouter metadata inference failed") from exc
         if not isinstance(result, dict) or not result.get("queries"):

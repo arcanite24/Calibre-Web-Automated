@@ -1,9 +1,10 @@
 import json
+import time
 import zipfile
 
 import pytest
 
-from cps.metadata_ai import BookExcerpt, OpenRouterMetadataClient, extract_book_excerpt
+from cps.metadata_ai import BookExcerpt, MetadataAIUnavailable, OpenRouterMetadataClient, extract_book_excerpt
 
 
 def _write_epub(path):
@@ -87,7 +88,23 @@ def test_openrouter_client_uses_strict_schema_privacy_routing_and_cache(monkeypa
     assert len(calls) == 1
     payload = calls[0][1]["json"]
     assert payload["model"] == "deepseek/deepseek-v4-flash"
+    assert payload["reasoning"] == {"enabled": False, "exclude": True}
     assert payload["provider"] == {"require_parameters": True, "data_collection": "deny", "zdr": True}
     assert payload["response_format"]["json_schema"]["strict"] is True
     assert calls[0][1]["headers"]["Authorization"].startswith("Bearer ")
     assert calls[0][1]["timeout"][0] == pytest.approx(3.05)
+
+
+def test_openrouter_client_enforces_hard_subprocess_deadline(monkeypatch, tmp_path):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-only-key")
+    monkeypatch.setenv("CWA_METADATA_AI_TIMEOUT_SECONDS", "2")
+    worker = tmp_path / "slow_worker.py"
+    worker.write_text("import time\ntime.sleep(10)\n", encoding="utf-8")
+    client = OpenRouterMetadataClient(worker_path=worker)
+    excerpt = BookExcerpt("epub", "Example Book", "Example Press", "slow")
+
+    started = time.monotonic()
+    with pytest.raises(MetadataAIUnavailable, match="wall-clock deadline"):
+        client.infer(excerpt, {"title": "Example", "authors": []})
+
+    assert time.monotonic() - started < 3

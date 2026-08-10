@@ -23,7 +23,9 @@ PDF. Extraction reads at most the first five/last three EPUB spine documents or
 the first three/last two PDF pages, with strict byte and character limits.
 
 The OpenRouter request uses strict JSON Schema output, denies data collection,
-and requires a zero-data-retention endpoint. Raw excerpts and raw model responses are never logged or
+requires a zero-data-retention endpoint, and disables the model's optional
+reasoning mode so the token budget is spent on the small structured result.
+Raw excerpts and raw model responses are never logged or
 stored. AI output is only a candidate in the existing metadata picker: the user
 must review fields and click **Apply**. A missing key, unsupported file, timeout,
 or model error falls back to the normal provider search.
@@ -34,8 +36,8 @@ Configuration:
 | --- | --- | --- |
 | `CWA_METADATA_AI_ENABLED` | `false` | Master switch for excerpt extraction and OpenRouter calls |
 | `OPENROUTER_API_KEY` | unset | OpenRouter credential; inject from a secret store |
-| `OPENROUTER_METADATA_MODEL` | `~deepseek/deepseek-v4-flash-latest` | Structured-output model |
-| `CWA_METADATA_AI_TIMEOUT_SECONDS` | `12` | OpenRouter read timeout |
+| `OPENROUTER_METADATA_MODEL` | `deepseek/deepseek-v4-flash-0731` | Structured-output model |
+| `CWA_METADATA_AI_TIMEOUT_SECONDS` | `12` | OpenRouter hard wall-clock deadline |
 | `CWA_METADATA_SEARCH_DEADLINE_SECONDS` | `6` | Total provider wait deadline |
 | `CWA_METADATA_SEARCH_MAX_PROVIDERS` | `4` | Maximum active providers per request |
 | `CWA_METADATA_SEARCH_MAX_RESULTS` | `30` | Maximum ranked results |
@@ -45,3 +47,7 @@ Configuration:
 Tests live in `tests/unit/test_metadata_ai.py`,
 `tests/unit/test_metadata_search_service.py`, and
 `tests/unit/test_openlibrary_provider.py`.
+
+OpenRouter inference runs in a short-lived worker process. The parent terminates
+that worker at `CWA_METADATA_AI_TIMEOUT_SECONDS`, providing a true wall-clock
+deadline even when an HTTP stack or remote endpoint keeps a socket active.
