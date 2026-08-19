@@ -15,7 +15,7 @@ import warnings
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
 from urllib.parse import unquote, urljoin
 from xml.etree import ElementTree
 
@@ -32,6 +32,15 @@ MAX_LAST_CHARS = 4000
 
 class MetadataAIUnavailable(RuntimeError):
     pass
+
+
+class OpenRouterCallError(MetadataAIUnavailable):
+    """OpenRouter call failure carrying per-status outcome for run statistics."""
+
+    def __init__(self, message, status_code=None, retry_after=None):
+        super().__init__(message)
+        self.status_code = status_code
+        self.retry_after = retry_after
 
 
 @dataclass(frozen=True)
@@ -242,26 +251,94 @@ class OpenRouterMetadataClient:
                 check=False,
             )
         except subprocess.TimeoutExpired:
-            raise MetadataAIUnavailable("OpenRouter metadata inference exceeded its wall-clock deadline") from None
-        if completed.returncode != 0 or not completed.stdout:
-            raise MetadataAIUnavailable("OpenRouter metadata inference worker failed")
+            raise OpenRouterCallError("OpenRouter metadata inference exceeded its wall-clock deadline") from None
+        if completed.returncode != 0:
+            status_code = None
+            retry_after = None
+            if completed.stdout:
+                try:
+                    info = json.loads(completed.stdout)
+                    status_code = info.get("status")
+                    retry_after = info.get("retry_after")
+                except (TypeError, ValueError, json.JSONDecodeError):
+                    pass
+            raise OpenRouterCallError(
+                "OpenRouter metadata inference worker failed",
+                status_code=status_code,
+                retry_after=retry_after,
+            )
+        if not completed.stdout:
+            raise MetadataAIUnavailable("OpenRouter metadata inference worker returned no output")
         try:
             return json.loads(completed.stdout)
         except (TypeError, ValueError, json.JSONDecodeError):
             raise MetadataAIUnavailable("OpenRouter metadata inference worker returned invalid output") from None
 
-    def infer(self, excerpt: BookExcerpt, current: Mapping[str, Any]) -> Dict[str, Any]:
+    def _build_payload(self, prompt: str, schema_name: str, schema: Dict[str, Any],
+                       max_tokens: int, model: str) -> Dict[str, Any]:
+        """Single payload constructor.
+
+        Every pass inherits the same privacy/routing block: zero-data-retention
+        provider routing (also top-level, defense in depth), data-collection
+        denied, reasoning disabled, strict JSON Schema output.
+        """
+        return {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": "You are a careful multilingual book cataloger. Never fabricate bibliographic facts."},
+                {"role": "user", "content": prompt},
+            ],
+            "reasoning": {"enabled": False, "exclude": True},
+            "temperature": 0,
+            "max_tokens": int(max_tokens),
+            "provider": {"require_parameters": True, "data_collection": "deny", "zdr": True},
+            "zdr": True,
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": schema_name, "strict": True, "schema": schema},
+            },
+        }
+
+    def complete(self, prompt: str, schema: Dict[str, Any], max_tokens: int,
+                 timeout: Optional[float] = None, cache_key_extra: Sequence[Any] = (),
+                 schema_name: str = "metadata_inference", model: Optional[str] = None) -> Dict[str, Any]:
+        """Generic structured-output completion with pass-aware caching.
+
+        cache_key_extra must contain every input that shapes the output
+        (excerpt digest prefix, stable metadata fingerprint, provider-records
+        fingerprint for selection passes) plus a pass identifier, otherwise
+        cached verdicts can be reused across passes or stale inputs.
+        """
         api_key = os.getenv("OPENROUTER_API_KEY", "").strip()
         if not api_key:
             raise MetadataAIUnavailable("OpenRouter is not configured")
-        model = os.getenv("OPENROUTER_METADATA_MODEL", "deepseek/deepseek-v4-flash-0731").strip()
-        cache_key = hashlib.sha256(
-            (excerpt.digest + model + json.dumps(dict(current), sort_keys=True, default=str)).encode("utf-8")
-        ).hexdigest()
+        model = (model or os.getenv("OPENROUTER_METADATA_MODEL", "deepseek/deepseek-v4-flash-0731")).strip()
+        key_parts = [str(part) for part in cache_key_extra if part is not None] + [model, schema_name]
+        cache_key = hashlib.sha256("\0".join(key_parts).encode("utf-8")).hexdigest()
         cached = self._cache.get(cache_key)
         if cached and cached[0] > time.monotonic():
             return dict(cached[1])
 
+        payload = self._build_payload(prompt, schema_name, schema, max_tokens, model)
+        if timeout is None:
+            timeout = float(os.getenv("CWA_METADATA_AI_TIMEOUT_SECONDS", "12"))
+        hard_timeout = max(2.0, min(30.0, timeout))
+        try:
+            content = self._request_content(payload, api_key, hard_timeout)
+            result = content if isinstance(content, dict) else json.loads(content)
+        except MetadataAIUnavailable:
+            raise
+        except (requests.RequestException, KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError) as exc:
+            raise MetadataAIUnavailable("OpenRouter metadata inference failed") from exc
+        if not isinstance(result, dict):
+            raise MetadataAIUnavailable("OpenRouter returned invalid metadata")
+        if len(self._cache) >= 512:
+            # Bound the in-memory cache: drop the oldest entry (dicts preserve insertion order).
+            self._cache.pop(next(iter(self._cache)), None)
+        self._cache[cache_key] = (time.monotonic() + 3600, dict(result))
+        return dict(result)
+
+    def infer(self, excerpt: BookExcerpt, current: Mapping[str, Any]) -> Dict[str, Any]:
         current_json = json.dumps(dict(current), ensure_ascii=False, separators=(",", ":"), default=str)
         prompt = (
             "Infer bibliographic metadata from the bounded first/last-page excerpt below. "
@@ -270,30 +347,14 @@ class OpenRouterMetadataClient:
             "catalog search queries, strongest first, normally exact title plus author or ISBN.\n\n"
             "CURRENT RECORD:\n{}\n\n{}"
         ).format(current_json, excerpt.text)
-        payload = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": "You are a careful multilingual book cataloger. Never fabricate bibliographic facts."},
-                {"role": "user", "content": prompt},
-            ],
-            "reasoning": {"enabled": False, "exclude": True},
-            "temperature": 0,
-            "max_tokens": 900,
-            "provider": {"require_parameters": True, "data_collection": "deny", "zdr": True},
-            "response_format": {
-                "type": "json_schema",
-                "json_schema": {"name": "book_metadata", "strict": True, "schema": INFERENCE_SCHEMA},
-            },
-        }
-        hard_timeout = max(2.0, min(30.0, float(os.getenv("CWA_METADATA_AI_TIMEOUT_SECONDS", "12"))))
-        try:
-            content = self._request_content(payload, api_key, hard_timeout)
-            result = content if isinstance(content, dict) else json.loads(content)
-        except MetadataAIUnavailable:
-            raise
-        except (requests.RequestException, KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError) as exc:
-            raise MetadataAIUnavailable("OpenRouter metadata inference failed") from exc
-        if not isinstance(result, dict) or not result.get("queries"):
+        result = self.complete(
+            prompt,
+            INFERENCE_SCHEMA,
+            max_tokens=900,
+            cache_key_extra=("infer", excerpt.digest, current_json),
+            schema_name="book_metadata",
+        )
+        if not result.get("queries"):
             raise MetadataAIUnavailable("OpenRouter returned incomplete metadata")
         cleaned = {key: result.get(key) for key in INFERENCE_SCHEMA["properties"]}
         for key, limit in (("title", 500), ("publisher", 300), ("language", 12), ("series", 300), ("evidence", 500)):
@@ -304,7 +365,6 @@ class OpenRouterMetadataClient:
         cleaned["isbn_10"] = _validated_isbn(cleaned.get("isbn_10"), 10)
         cleaned["isbn_13"] = _validated_isbn(cleaned.get("isbn_13"), 13)
         cleaned["confidence"] = max(0.0, min(1.0, float(cleaned.get("confidence") or 0.0)))
-        self._cache[cache_key] = (time.monotonic() + 3600, dict(cleaned))
         return cleaned
 
 

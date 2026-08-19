@@ -37,6 +37,7 @@ def main():
     from .external_sources.routes import external_sources, initialize_source_registry
     from .external_sources.registry import source_registry
     from .external_sources.worker import start_acquisition_worker
+    from .ai_metadata_audit.routes import ai_metadata_audit
     try:
         from .kobo import kobo, get_kobo_activated
         from .kobo_auth import kobo_auth
@@ -69,6 +70,7 @@ def main():
     app.register_blueprint(cwa_logs)
     app.register_blueprint(profile_pictures)
     app.register_blueprint(cwa_internal)
+    app.register_blueprint(ai_metadata_audit)
 
     # Stock CW
     app.register_blueprint(search)

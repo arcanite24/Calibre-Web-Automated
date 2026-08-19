@@ -1,0 +1,71 @@
+{% extends "layout.html" %}
+
+{% block body %}
+<div class="discover">
+  <h2>{{title}}</h2>
+  <p><a class="btn btn-default" href="{{ url_for('ai_metadata_audit.overview') }}">{{_('Back to AI Metadata Audit')}}</a></p>
+  <div>
+    <h3 style="color: whitesmoke;">{{_('Run')}} #{{run.id}} — {{run.status}}</h3>
+    <p style="font-size: small; color: whitesmoke;">
+      {{_('Started')}}: {{run.started_at_utc or ''}} ·
+      {{_('Trigger')}}: {{run.trigger_type}} ·
+      {{_('Mode')}}: {{run.mode}} ·
+      {{_('Scope')}}: {{run.scope}} ·
+      {{_('Processed')}}: {{run.books_processed}} ·
+      {{_('Issues')}}: {{run.issues_found}} ·
+      {{_('Applied')}}: {{run.auto_applied}} ·
+      {{_('Queued')}}: {{run.queued_review}} ·
+      {{_('Errors')}}: {{run.errors}} ·
+      {{_('AI calls')}}: {{run.ai_calls}}
+      {% if run.error_message %}<br><span style="color: #f8be03;">{{run.error_message}}</span>{% endif %}
+    </p>
+
+    {% if findings %}
+    <table class="table table-striped table-bordered" style="font-size: small;">
+      <thead>
+        <tr>
+          <th>{{_('Book')}}</th><th>{{_('Author')}}</th><th>{{_('Severity')}}</th>
+          <th>{{_('AI issues')}}</th><th>{{_('Confidence')}}</th><th>{{_('Provider')}}</th>
+          <th>{{_('Action')}}</th><th>{{_('Changes')}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for finding in findings %}
+        <tr>
+          <td><a href="{{ url_for('web.show_book', book_id=finding.book_id) }}">{{finding.book_title[:80]}}</a></td>
+          <td>{{finding.author[:60]}}</td>
+          <td><span class="label label-{{'danger' if finding.severity == 'high' else ('warning' if finding.severity == 'medium' else 'default')}}">{{finding.severity}}</span></td>
+          <td>
+            {% for issue in (finding.ai_verdict.get('issues') or [])[:4] %}
+              <span class="label label-default" title="{{issue.detail[:200]}}">{{issue.field}}: {{issue.type}}/{{issue.severity}}</span>
+            {% endfor %}
+          </td>
+          <td>{{'%0.2f' | format(finding.confidence)}}</td>
+          <td>{{finding.selected_provider[:24]}}</td>
+          <td><span class="label label-{{'success' if finding.action == 'applied' else ('warning' if finding.action in ('queued', 'would_apply') else 'default')}}">{{finding.action}}</span></td>
+          <td>
+            {% for field, change in (finding.applied_fields or {}).items() %}
+              <div style="font-size: x-small;">
+                <b>{{field}}</b>:
+                {% if change.before is not none and change.before != '' %}{{change.before|string|truncate(40)}} → {% endif %}{{change.after|string|truncate(40)}}
+              </div>
+            {% endfor %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p>{{_('No findings recorded for this run.')}}</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block js %}
+<script>
+  $(document).ready(function () {
+    // Findings page is static; nothing to poll.
+  });
+</script>
+{% endblock %}

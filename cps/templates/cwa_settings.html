@@ -1210,6 +1210,104 @@
       </div>
     </div>
 
+    <div class="settings-container">
+      <h4 class="settings-section-header">🤖 {{_('AI Metadata Audit & Enrichment')}}</h4>
+      <p class="cwa-settings-explanation settings-explanation">
+        {{_('Batch-verify library metadata against book content with AI, fetch authoritative records, and enrich the library. Ambiguous cases go to a human review queue.')}}
+      </p>
+
+      <div class="checkbox-wrapper" style="margin-bottom: 1rem;">
+        <input type="checkbox" id="ai_metadata_audit_enabled" name="ai_metadata_audit_enabled" value="1" {% if cwa_settings['ai_metadata_audit_enabled'] %} checked {% endif %}>
+        <label for="ai_metadata_audit_enabled" style="margin-left: 1rem;">{{_('Enable AI Metadata Audit')}}</label>
+        <p class="cwa-settings-tooltip">{{_('Master switch for the batch audit feature (independent of the interactive search switch).')}}</p>
+      </div>
+
+      <div class="form-group">
+        <label for="ai_metadata_audit_mode">{{_('Default mode')}}</label>
+        <select class="form-control" id="ai_metadata_audit_mode" name="ai_metadata_audit_mode">
+          <option value="audit_only" {% if cwa_settings.get('ai_metadata_audit_mode', 'audit_only') == 'audit_only' %} selected {% endif %}>{{_('Audit only — find problems, change nothing')}}</option>
+          <option value="fill_missing" {% if cwa_settings.get('ai_metadata_audit_mode', 'audit_only') == 'fill_missing' %} selected {% endif %}>{{_('Fill missing — only add empty fields')}}</option>
+          <option value="full" {% if cwa_settings.get('ai_metadata_audit_mode', 'audit_only') == 'full' %} selected {% endif %}>{{_('Update — fix everything above the confidence threshold')}}</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="display: flex; gap: 2rem; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 200px;">
+          <label for="ai_metadata_audit_auto_apply_confidence">{{_('Auto-apply confidence (0.5–1.0)')}}</label>
+          <input type="number" step="0.01" min="0.5" max="1.0" class="form-control" id="ai_metadata_audit_auto_apply_confidence"
+                 name="ai_metadata_audit_auto_apply_confidence"
+                 value="{{ cwa_settings.get('ai_metadata_audit_auto_apply_confidence', 0.90) }}">
+        </div>
+        <div style="flex: 1; min-width: 200px;">
+          <label for="ai_metadata_audit_review_confidence">{{_('Review confidence (0.5–1.0, ≤ auto-apply)')}}</label>
+          <input type="number" step="0.01" min="0.5" max="1.0" class="form-control" id="ai_metadata_audit_review_confidence"
+                 name="ai_metadata_audit_review_confidence"
+                 value="{{ cwa_settings.get('ai_metadata_audit_review_confidence', 0.70) }}">
+        </div>
+      </div>
+
+      <div class="form-group" style="display: flex; gap: 2rem; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 200px;">
+          <label for="ai_metadata_audit_batch_size">{{_('Batch size (0 = all books)')}}</label>
+          <input type="number" min="0" max="10000" class="form-control" id="ai_metadata_audit_batch_size"
+                 name="ai_metadata_audit_batch_size"
+                 value="{{ cwa_settings.get('ai_metadata_audit_batch_size', 100) }}">
+          <p class="cwa-settings-tooltip">{{_('Books are processed oldest-first; interrupted or capped runs resume where they left off.')}}</p>
+        </div>
+        <div style="flex: 1; min-width: 200px;">
+          <label for="ai_metadata_audit_rate_limit_seconds">{{_('Rate limit between books (seconds)')}}</label>
+          <input type="number" step="0.5" min="0" max="60" class="form-control" id="ai_metadata_audit_rate_limit_seconds"
+                 name="ai_metadata_audit_rate_limit_seconds"
+                 value="{{ cwa_settings.get('ai_metadata_audit_rate_limit_seconds', 2.0) }}">
+        </div>
+        <div style="flex: 1; min-width: 200px;">
+          <label for="ai_metadata_audit_max_calls_per_run">{{_('Max AI calls per run')}}</label>
+          <input type="number" min="1" max="100000" class="form-control" id="ai_metadata_audit_max_calls_per_run"
+                 name="ai_metadata_audit_max_calls_per_run"
+                 value="{{ cwa_settings.get('ai_metadata_audit_max_calls_per_run', 1500) }}">
+        </div>
+      </div>
+
+      <div class="checkbox-wrapper" style="margin-bottom: 0.5rem;">
+        <input type="checkbox" id="ai_metadata_audit_verify_complete_books" name="ai_metadata_audit_verify_complete_books" value="1" {% if cwa_settings['ai_metadata_audit_verify_complete_books'] %} checked {% endif %}>
+        <label for="ai_metadata_audit_verify_complete_books" style="margin-left: 1rem;">{{_('AI-verify books with complete metadata')}}</label>
+        <p class="cwa-settings-tooltip">{{_('When off, books whose core fields are all present skip AI verification (cheaper, but misses wrong-but-complete metadata).')}}</p>
+      </div>
+      <div class="checkbox-wrapper" style="margin-bottom: 0.5rem;">
+        <input type="checkbox" id="ai_metadata_audit_verify_applied" name="ai_metadata_audit_verify_applied" value="1" {% if cwa_settings['ai_metadata_audit_verify_applied'] %} checked {% endif %}>
+        <label for="ai_metadata_audit_verify_applied" style="margin-left: 1rem;">{{_('Confirm applied changes against book content')}}</label>
+      </div>
+      <div class="checkbox-wrapper" style="margin-bottom: 1rem;">
+        <input type="checkbox" id="ai_metadata_audit_include_cover" name="ai_metadata_audit_include_cover" value="1" disabled title="{{_('Cover download/apply is not implemented in v1')}}">
+        <label for="ai_metadata_audit_include_cover" style="margin-left: 1rem; color: #888;">{{_('Adopt covers (v2 — not implemented)')}}</label>
+      </div>
+
+      <div class="form-group" style="display: flex; gap: 2rem; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 160px;">
+          <label for="ai_metadata_audit_schedule_frequency">{{_('Recurring schedule')}}</label>
+          <select class="form-control" id="ai_metadata_audit_schedule_frequency" name="ai_metadata_audit_schedule_frequency">
+            <option value="off" {% if cwa_settings.get('ai_metadata_audit_schedule_frequency', 'off') == 'off' %} selected {% endif %}>{{_('Off')}}</option>
+            <option value="weekly" {% if cwa_settings.get('ai_metadata_audit_schedule_frequency', 'off') == 'weekly' %} selected {% endif %}>{{_('Weekly')}}</option>
+            <option value="daily" {% if cwa_settings.get('ai_metadata_audit_schedule_frequency', 'off') == 'daily' %} selected {% endif %}>{{_('Daily')}}</option>
+          </select>
+        </div>
+        <div style="flex: 1; min-width: 160px;">
+          <label for="ai_metadata_audit_schedule_day">{{_('Day (weekly)')}}</label>
+          <select class="form-control" id="ai_metadata_audit_schedule_day" name="ai_metadata_audit_schedule_day">
+            {% for day in ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] %}
+            <option value="{{day}}" {% if cwa_settings.get('ai_metadata_audit_schedule_day', 'sunday') == day %} selected {% endif %}>{{_(day | capitalize)}}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div style="flex: 1; min-width: 160px;">
+          <label for="ai_metadata_audit_schedule_hour">{{_('Hour (server-local, 0–23)')}}</label>
+          <input type="number" min="0" max="23" class="form-control" id="ai_metadata_audit_schedule_hour"
+                 name="ai_metadata_audit_schedule_hour"
+                 value="{{ cwa_settings.get('ai_metadata_audit_schedule_hour', 2) }}">
+        </div>
+      </div>
+    </div>
+
     <br>
 
     <br>

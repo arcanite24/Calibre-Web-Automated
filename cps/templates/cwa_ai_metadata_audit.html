@@ -1,0 +1,182 @@
+{% extends "layout.html" %}
+
+{% block body %}
+<div class="discover">
+  <h2>{{title}}</h2>
+  <div>
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <h3 style="color: whitesmoke; margin-top: 0px !important; margin-bottom: 1rem;">{{_('AI Metadata Audit & Enrichment')}}</h3>
+      <div>
+        <a class="btn btn-default" href="{{ url_for('ai_metadata_audit.review_queue') }}" style="background-color: #334148; vertical-align: top; float: right;">
+          {{_('Review Queue')}} {% if pending_count %}<span class="badge" style="background-color: #f8be03; color: #111;">{{pending_count}}</span>{% endif %}
+        </a>
+      </div>
+    </div>
+
+    <p style="font-size: xx-small; max-width: 80%;">
+      {{_('Audits library metadata against each book\'s content using AI, fetches authoritative records from the configured metadata providers, and enriches the library — applying fixes automatically only when the AI is confident, and queuing ambiguous cases for your review. First time? Start with "Audit only": it changes nothing and shows you what would change.')}}
+    </p>
+
+    {% if active_run %}
+    <div id="run-status" class="well" style="background-color: rgba(26, 32, 39, 0.6);">
+      <h4 style="color: #f8be03;">{{_('Run in progress')}} #{{active_run.id}}</h4>
+      <div id="phase-indicator" style="margin-bottom: 8px;">
+        <span id="phase-label" class="label label-primary">{{_('Auditing…')}}</span>
+      </div>
+      <div class="progress" style="height: 22px;">
+        <div id="audit-progress" class="progress-bar progress-bar-success" role="progressbar" style="width: 0%"></div>
+      </div>
+      <p id="run-counters" style="font-size: small; color: whitesmoke;"></p>
+      <p id="current-book" style="font-size: small; color: whitesmoke;"></p>
+      <button id="cancel-btn" class="btn btn-default" style="width: 120px;">{{_('Cancel')}}</button>
+    </div>
+    {% else %}
+    <div id="run-status" style="display: none;"></div>
+    {% endif %}
+
+    <div class="row form-group" style="margin-top: 12px;">
+      <div class="col-md-6">
+        <h4>{{_('Start a run')}}</h4>
+        <form id="start-form">
+          <div class="form-group">
+            <label for="scope-select">{{_('Scope')}}</label>
+            <select id="scope-select" name="scope" class="form-control">
+              <option value="all" {% if scope == 'all' %}selected{% endif %}>{{_('All books')}}</option>
+              {% for shelf in shelves %}
+              <option value="shelf:{{shelf.id}}" {% if scope == 'shelf:' ~ shelf.id %}selected{% endif %}>{{_('Shelf')}}: {{shelf.name}}</option>
+              {% endfor %}
+              <option value="ids" {% if scope.startswith('ids:') %}selected{% endif %}>{{_('Specific book IDs')}}</option>
+            </select>
+          </div>
+          <div class="form-group" id="ids-input-group" {% if not scope.startswith('ids:') %}style="display: none;"{% endif %}>
+            <label for="ids-input">{{_('Book IDs (comma separated, max 10,000)')}}</label>
+            <input type="text" id="ids-input" class="form-control" placeholder="1, 5, 42" value="{% if scope.startswith('ids:') %}{{scope[4:]}}{% endif %}">
+          </div>
+          <div class="form-group">
+            <label for="mode-select">{{_('Mode')}}</label>
+            <select id="mode-select" name="mode" class="form-control">
+              <option value="audit_only" {% if settings.get('ai_metadata_audit_mode') == 'audit_only' %}selected{% endif %}>{{_('Audit only — find problems, change nothing')}}</option>
+              <option value="fill_missing" {% if settings.get('ai_metadata_audit_mode') == 'fill_missing' %}selected{% endif %}>{{_('Fill missing — only add empty fields')}}</option>
+              <option value="full" {% if settings.get('ai_metadata_audit_mode') == 'full' %}selected{% endif %}>{{_('Update — fix everything above the confidence threshold')}}</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="batch-input">{{_('Batch size (0 = all books, oldest first)')}}</label>
+            <input type="number" id="batch-input" name="batch_size" class="form-control" min="0" max="10000" value="{{settings.get('ai_metadata_audit_batch_size', 100)}}">
+          </div>
+          <p id="estimate-line" style="font-size: small; color: whitesmoke;">
+            {% if estimate_count is not none %}
+              {{_('Estimated candidates')}}: <b>{{estimate_count}}</b> · {{_('rough duration at current rate limit')}}: <b>{% if estimate_seconds < 3600 %}{{'%d min' % (estimate_seconds / 60)}}{% else %}{{'%.1f h' % (estimate_seconds / 3600)}}{% endif %}</b> · {{_('up to 3 AI calls per book')}}
+              {% if estimate_seconds > 7200 %}<br><span style="color: #f8be03;">{{_('This will take a long time. Consider a batch cap.')}}</span>{% endif %}
+            {% else %}{{_('Estimate unavailable (library not loaded).')}}{% endif %}
+          </p>
+          <div>
+            <button type="submit" id="start-btn" class="btn btn-primary" style="width: 140px;">{{_('Start')}}</button>
+            {% if current_user.role_admin() %}
+            <button type="button" class="btn btn-default" onclick="auditUi.scheduleAudit(5)">{{ _('Schedule 5m') }}</button>
+            <button type="button" class="btn btn-default" onclick="auditUi.scheduleAudit(15)">{{ _('Schedule 15m') }}</button>
+            {% endif %}
+            <button type="button" id="reset-stale-btn" class="btn btn-default" style="float: right;">{{_('Reset stuck runs')}}</button>
+          </div>
+          <p id="start-error" style="color: #f8be03; display: none; margin-top: 8px;"></p>
+        </form>
+      </div>
+      <div class="col-md-6">
+        <h4>{{_('Run history')}}</h4>
+        {% if runs %}
+        <table class="table table-striped table-bordered" style="font-size: small;">
+          <thead>
+            <tr>
+              <th>#</th><th>{{_('Started')}}</th><th>{{_('Trigger')}}</th><th>{{_('Mode')}}</th><th>{{_('Status')}}</th>
+              <th>{{_('Processed')}}</th><th>{{_('Issues')}}</th><th>{{_('Applied')}}</th><th>{{_('Queued')}}</th><th>{{_('Errors')}}</th><th>{{_('AI calls')}}</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for run in runs %}
+            <tr>
+              <td>{{run.id}}</td>
+              <td>{{run.started_at_utc[5:16] if run.started_at_utc else ''}}</td>
+              <td>{{run.trigger_type}}</td>
+              <td>{{run.mode}}</td>
+              <td>
+                <span class="label label-{{'success' if run.status == 'success' else ('danger' if run.status in ('failed',) else ('warning' if run.status == 'running' else 'default'))}}">{{run.status}}</span>
+                {% if run.error_message %}<br><span style="color: #f8be03; font-size: x-small;">{{run.error_message[:120]}}</span>{% endif %}
+              </td>
+              <td>{{run.books_processed}}</td>
+              <td>{{run.issues_found}}</td>
+              <td>{{run.auto_applied}}</td>
+              <td>{{run.queued_review}}</td>
+              <td>{{run.errors}}</td>
+              <td>{{run.ai_calls}}</td>
+              <td>
+                <a class="btn btn-default btn-xs" href="{{ url_for('ai_metadata_audit.findings', run_id=run.id) }}">{{_('Findings')}}</a>
+                {% if run.status != 'running' %}
+                <button class="btn btn-default btn-xs retry-btn" data-run-id="{{run.id}}">{{_('Retry from cursor')}}</button>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p style="font-size: small;">{{_('No runs yet.')}}</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div style="margin-top: 12px; font-size: xx-small; color: whitesmoke;">
+      <h5>{{_('Configuration')}}</h5>
+      <p>
+        {{_('Enabled')}}: <b>{{'Yes' if settings.get('ai_metadata_audit_enabled') else 'No'}}</b> ·
+        {{_('Auto-apply confidence')}}: <b>{{settings.get('ai_metadata_audit_auto_apply_confidence', 0.90)}}</b> ·
+        {{_('Review confidence')}}: <b>{{settings.get('ai_metadata_audit_review_confidence', 0.70)}}</b> ·
+        {{_('Rate limit')}}: <b>{{settings.get('ai_metadata_audit_rate_limit_seconds', 2.0)}}s</b> ·
+        {{_('Verify complete books')}}: <b>{{'Yes' if settings.get('ai_metadata_audit_verify_complete_books') else 'No'}}</b> ·
+        {{_('Verify applied')}}: <b>{{'Yes' if settings.get('ai_metadata_audit_verify_applied') else 'No'}}</b> ·
+        {{_('Max AI calls per run')}}: <b>{{settings.get('ai_metadata_audit_max_calls_per_run', 1500)}}</b> ·
+        {{_('Schedule')}}: <b>{{settings.get('ai_metadata_audit_schedule_frequency', 'off')}}{% if settings.get('ai_metadata_audit_schedule_frequency') != 'off' %} · {{settings.get('ai_metadata_audit_schedule_day')}} · {{settings.get('ai_metadata_audit_schedule_hour')}}:00{% endif %}</b>
+        · {{_('Manage in')}} <a href="{{ url_for('cwa_settings.set_cwa_settings') }}">{{_('CWA Settings')}}</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block js %}
+<script src="{{ url_for('static', filename='js/ai_metadata_audit.js') }}"></script>
+<script>
+  var activeRun = {{ (active_run or {}).__repr__() | safe if active_run else 'null' }};
+  var running = {{ 'true' if active_run else 'false' }};
+  $(document).ready(function () {
+    window.auditUi.init({
+      running: running,
+      activeRun: activeRun,
+      estimateSeconds: {{ estimate_seconds if estimate_seconds is not none else 'null' }},
+      strings: {
+        cancel: '{{ _("Cancel") }}',
+        cancelling: '{{ _("Cancelling…") }}',
+        cancelled: '{{ _("Cancelled") }}',
+        backup: '{{ _("Creating backup…") }}',
+        auditing: '{{ _("Auditing…") }}',
+        applying: '{{ _("Applying…") }}',
+        finalizing: '{{ _("Finalizing…") }}',
+        processed: '{{ _("Processed") }}',
+        ok: '{{ _("OK") }}',
+        issues: '{{ _("Issues") }}',
+        applied: '{{ _("Applied") }}',
+        queued: '{{ _("Queued") }}',
+        errors: '{{ _("Errors") }}',
+        aiCalls: '{{ _("AI calls") }}',
+        book: '{{ _("Book") }}',
+        started: '{{ _("Started") }}',
+        confirmFull: '{{ _("Mode Update can overwrite populated fields above the confidence threshold. A metadata.db backup will be created first. Continue?") }}',
+        confirmFill: '{{ _("Mode Fill missing will only add empty fields. A metadata.db backup will be created first. Continue?") }}',
+        scheduled: '{{ _("Audit scheduled successfully") }}',
+        scheduleError: '{{ _("Error scheduling audit") }}',
+        startError: '{{ _("Error starting audit") }}',
+        resetStale: '{{ _("Stuck runs reset") }}'
+      }
+    });
+  });
+</script>
+{% endblock %}

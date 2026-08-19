@@ -1,0 +1,85 @@
+{% extends "layout.html" %}
+
+{% block body %}
+<div class="discover">
+  <h2>{{title}}</h2>
+  <p><a class="btn btn-default" href="{{ url_for('ai_metadata_audit.overview') }}">{{_('Back to AI Metadata Audit')}}</a></p>
+  <div>
+    <h3 style="color: whitesmoke;">{{_('Pending review items')}} ({{total}})</h3>
+
+    {% if items %}
+    {% for item in items %}
+    <div class="well review-card" data-queue-id="{{item.id}}" style="background-color: rgba(26, 32, 39, 0.6); margin-bottom: 14px;">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h4 style="margin: 0;">
+          <a href="{{ url_for('web.show_book', book_id=item.book_id) }}">{{item.book_title[:100]}}</a>
+          <small style="color: whitesmoke;">{{item.book_authors[:80]}}</small>
+        </h4>
+        <span class="label label-warning">{{'%0.2f' | format(item.confidence)}}</span>
+      </div>
+      <p style="font-size: small; color: whitesmoke; margin-top: 8px;">{{item.ai_summary}}</p>
+      <div style="font-size: small;">
+        <b>{{_('Best candidate')}}:</b>
+        {% if item.candidates_json %}
+          {% set candidate = item.candidates_json[0] if item.candidates_json else {} %}
+          <span style="color: whitesmoke;">{{candidate.get('title', '')[:80]}} — {{(candidate.get('authors') or [])[:2] | join(', ')}}</span>
+        {% else %}
+          <span style="color: whitesmoke;">—</span>
+        {% endif %}
+      </div>
+      <div style="margin-top: 10px;">
+        <button class="btn btn-success btn-sm review-btn" data-action="accept">{{_('Accept')}}</button>
+        <button class="btn btn-danger btn-sm review-btn" data-action="reject">{{_('Reject')}}</button>
+        <button class="btn btn-default btn-sm review-btn" data-action="skip">{{_('Skip')}}</button>
+        <span class="review-error" style="color: #f8be03; margin-left: 8px; display: none;"></span>
+      </div>
+    </div>
+    {% endfor %}
+
+    <div style="margin-top: 12px;">
+      {% if current_page > 0 %}
+      <a class="btn btn-default" href="{{ url_for('ai_metadata_audit.review_queue', page=current_page - 1) }}">{{_('Previous')}}</a>
+      {% endif %}
+      {% if (current_page + 1) * page_size < total %}
+      <a class="btn btn-default" href="{{ url_for('ai_metadata_audit.review_queue', page=current_page + 1) }}">{{_('Next')}}</a>
+      {% endif %}
+    </div>
+    {% else %}
+    <p>{{_('The review queue is empty.')}}</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block js %}
+<script>
+  $(document).ready(function () {
+    function apiPost(url) {
+      return fetch(getPath() + url, {
+        method: 'POST',
+        credentials: 'same-origin'
+      }).then(function (r) {
+        if (!r.ok) {
+          return r.json().then(function (err) { throw new Error((err && err.error) || 'HTTP ' + r.status); });
+        }
+        return r.json();
+      });
+    }
+
+    $('.review-btn').on('click', function () {
+      var $card = $(this).closest('.review-card');
+      var queueId = $card.data('queue-id');
+      var action = $(this).data('action');
+      var $error = $card.find('.review-error');
+      $error.hide();
+      apiPost('/cwa-ai-metadata-audit/review/' + queueId + '/' + action)
+        .then(function () {
+          $card.fadeOut(300, function () { $card.remove(); });
+        })
+        .catch(function (e) {
+          $error.text(e.message).show();
+        });
+    });
+  });
+</script>
+{% endblock %}

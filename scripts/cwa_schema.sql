@@ -101,7 +101,21 @@ CREATE TABLE IF NOT EXISTS cwa_settings(
     duplicate_scan_cron TEXT DEFAULT '' NOT NULL,
     duplicate_scan_hour INTEGER DEFAULT 3 NOT NULL,
     duplicate_scan_chunk_size INTEGER DEFAULT 5000 NOT NULL,
-    duplicate_scan_debounce_seconds INTEGER DEFAULT 60 NOT NULL
+    duplicate_scan_debounce_seconds INTEGER DEFAULT 60 NOT NULL,
+    -- AI metadata audit and enrichment settings
+    ai_metadata_audit_enabled SMALLINT DEFAULT 0 NOT NULL,
+    ai_metadata_audit_mode TEXT DEFAULT 'audit_only' NOT NULL,
+    ai_metadata_audit_auto_apply_confidence REAL DEFAULT 0.90 NOT NULL,
+    ai_metadata_audit_review_confidence REAL DEFAULT 0.70 NOT NULL,
+    ai_metadata_audit_batch_size INTEGER DEFAULT 100 NOT NULL,
+    ai_metadata_audit_rate_limit_seconds REAL DEFAULT 2.0 NOT NULL,
+    ai_metadata_audit_verify_complete_books SMALLINT DEFAULT 1 NOT NULL,
+    ai_metadata_audit_verify_applied SMALLINT DEFAULT 1 NOT NULL,
+    ai_metadata_audit_include_cover SMALLINT DEFAULT 0 NOT NULL,
+    ai_metadata_audit_max_calls_per_run INTEGER DEFAULT 1500 NOT NULL,
+    ai_metadata_audit_schedule_frequency TEXT DEFAULT 'off' NOT NULL,
+    ai_metadata_audit_schedule_day TEXT DEFAULT 'sunday' NOT NULL,
+    ai_metadata_audit_schedule_hour INTEGER DEFAULT 2 NOT NULL
 );
 
 -- Persisted scheduled jobs (initial focus: auto-send). Rows remain until dispatched or manually cleared.
@@ -257,3 +271,97 @@ CREATE INDEX IF NOT EXISTS idx_acquisition_jobs_state_updated
 CREATE UNIQUE INDEX IF NOT EXISTS idx_acquisition_jobs_active_item
     ON cwa_acquisition_jobs(source_id, source_item_id)
     WHERE state NOT IN ('imported', 'failed', 'cancelled', 'quarantined');
+
+-- AI metadata audit runs. A single row with status='running' at a time is
+-- enforced by the partial unique index uq_audit_runs_running: INSERT of a
+-- second running row raises IntegrityError, which is the atomic single-run
+-- claim used by the task and routes.
+CREATE TABLE IF NOT EXISTS cwa_metadata_audit_runs(
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    task_id INTEGER,
+    started_at_utc TEXT NOT NULL,
+    finished_at_utc TEXT,
+    trigger_type TEXT NOT NULL,
+    requested_by TEXT,
+    scope TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    ai_enabled INTEGER NOT NULL,
+    ai_unavailable INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'running',
+    batch_size INTEGER NOT NULL DEFAULT 0,
+    books_processed INTEGER NOT NULL DEFAULT 0,
+    books_ok INTEGER NOT NULL DEFAULT 0,
+    issues_found INTEGER NOT NULL DEFAULT 0,
+    auto_applied INTEGER NOT NULL DEFAULT 0,
+    queued_review INTEGER NOT NULL DEFAULT 0,
+    errors INTEGER NOT NULL DEFAULT 0,
+    ai_calls INTEGER NOT NULL DEFAULT 0,
+    duration_seconds REAL NOT NULL DEFAULT 0,
+    cancel_requested INTEGER NOT NULL DEFAULT 0,
+    cursor_book_id INTEGER NOT NULL DEFAULT 0,
+    last_heartbeat TEXT,
+    backup_path TEXT DEFAULT '',
+    log_path TEXT DEFAULT '',
+    error_message TEXT DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_audit_runs_started
+    ON cwa_metadata_audit_runs(started_at_utc DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_audit_runs_running
+    ON cwa_metadata_audit_runs(status) WHERE status='running';
+
+-- Per-book findings, one row per book per run.
+CREATE TABLE IF NOT EXISTS cwa_metadata_audit_findings(
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    run_id INTEGER NOT NULL,
+    book_id INTEGER NOT NULL,
+    book_title TEXT NOT NULL,
+    author TEXT NOT NULL,
+    severity TEXT NOT NULL,
+    excerpt_digest TEXT DEFAULT '',
+    ai_verdict TEXT NOT NULL DEFAULT '{}',
+    provider_matches INTEGER NOT NULL DEFAULT 0,
+    selected_provider TEXT DEFAULT '',
+    confidence REAL NOT NULL DEFAULT 0,
+    action TEXT NOT NULL,
+    applied_fields TEXT NOT NULL DEFAULT '{}',
+    review_queue_id INTEGER,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_audit_findings_run ON cwa_metadata_audit_findings(run_id);
+CREATE INDEX IF NOT EXISTS idx_audit_findings_book ON cwa_metadata_audit_findings(book_id);
+
+-- Human review queue for ambiguous AI decisions. At most one pending row per
+-- book (partial unique index), re-queues after reject are allowed.
+CREATE TABLE IF NOT EXISTS cwa_ai_metadata_review_queue(
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    run_id INTEGER NOT NULL,
+    book_id INTEGER NOT NULL,
+    book_title TEXT NOT NULL,
+    book_authors TEXT NOT NULL,
+    excerpt_digest TEXT DEFAULT '',
+    current_metadata_fingerprint TEXT NOT NULL,
+    ai_summary TEXT NOT NULL DEFAULT '',
+    candidates_json TEXT NOT NULL DEFAULT '[]',
+    confidence REAL NOT NULL DEFAULT 0,
+    reasons TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending',
+    applied_fields_json TEXT DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    reviewed_at TEXT,
+    reviewed_by TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_ai_review_pending
+    ON cwa_ai_metadata_review_queue(book_id) WHERE status='pending';
+CREATE INDEX IF NOT EXISTS idx_ai_review_status ON cwa_ai_metadata_review_queue(status);
+
+-- Persistent AI verdict cache: re-audits skip re-inference when the book,
+-- excerpt digest prefix, metadata fingerprint, model, pass and provider
+-- records are unchanged.
+CREATE TABLE IF NOT EXISTS cwa_ai_verdict_cache(
+    cache_key TEXT PRIMARY KEY NOT NULL,
+    pass_name TEXT NOT NULL,
+    book_id INTEGER NOT NULL,
+    result_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ai_verdict_book ON cwa_ai_verdict_cache(book_id, pass_name);

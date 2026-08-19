@@ -730,8 +730,8 @@ def set_cwa_settings():
     boolean_settings = []
     string_settings = []
     list_settings = []
-    integer_settings = ['ingest_timeout_minutes', 'ingest_stale_temp_minutes', 'ingest_stale_temp_interval', 'auto_send_delay_minutes', 'hardcover_auto_fetch_batch_size', 'hardcover_auto_fetch_schedule_hour', 'duplicate_scan_hour', 'duplicate_scan_chunk_size', 'duplicate_scan_debounce_seconds', 'duplicate_auto_resolve_cooldown_minutes', 'archived_cleanup_schedule_hour', 'cover_download_max_mb']  # Special handling for integer settings
-    float_settings = ['hardcover_auto_fetch_min_confidence', 'hardcover_auto_fetch_rate_limit']  # Special handling for float settings
+    integer_settings = ['ingest_timeout_minutes', 'ingest_stale_temp_minutes', 'ingest_stale_temp_interval', 'auto_send_delay_minutes', 'hardcover_auto_fetch_batch_size', 'hardcover_auto_fetch_schedule_hour', 'duplicate_scan_hour', 'duplicate_scan_chunk_size', 'duplicate_scan_debounce_seconds', 'duplicate_auto_resolve_cooldown_minutes', 'archived_cleanup_schedule_hour', 'cover_download_max_mb', 'ai_metadata_audit_batch_size', 'ai_metadata_audit_max_calls_per_run', 'ai_metadata_audit_schedule_hour']  # Special handling for integer settings
+    float_settings = ['hardcover_auto_fetch_min_confidence', 'hardcover_auto_fetch_rate_limit', 'ai_metadata_audit_auto_apply_confidence', 'ai_metadata_audit_review_confidence', 'ai_metadata_audit_rate_limit_seconds']  # Special handling for float settings
     json_settings = ['metadata_provider_hierarchy', 'metadata_providers_enabled', 'duplicate_format_priority']  # Special handling for JSON settings
     skip_settings = ['auto_convert_ignored_formats', 'auto_ingest_ignored_formats', 'auto_convert_retained_formats']  # Handled through individual format checkboxes
     
@@ -900,6 +900,62 @@ def set_cwa_settings():
                         result[setting] = cwa_db.cwa_settings.get(setting, 0.85)  # Default to 0.85
                     elif setting == 'hardcover_auto_fetch_rate_limit':
                         result[setting] = cwa_db.cwa_settings.get(setting, 5.0)  # Default to 5.0 seconds
+
+            # AI metadata audit settings (dedicated handling with clamps)
+            for setting in ('ai_metadata_audit_batch_size', 'ai_metadata_audit_max_calls_per_run', 'ai_metadata_audit_schedule_hour'):
+                value = request.form.get(setting)
+                if value is not None:
+                    try:
+                        int_value = int(value)
+                        if setting == 'ai_metadata_audit_batch_size':
+                            # 0 = unlimited, otherwise clamp 1..10000
+                            int_value = 0 if int_value == 0 else max(1, min(10000, int_value))
+                        elif setting == 'ai_metadata_audit_max_calls_per_run':
+                            int_value = max(1, min(100000, int_value))
+                        elif setting == 'ai_metadata_audit_schedule_hour':
+                            int_value = max(0, min(23, int_value))
+                        result[setting] = int_value
+                    except (ValueError, TypeError):
+                        result[setting] = cwa_db.cwa_settings.get(
+                            setting, 100 if setting == 'ai_metadata_audit_batch_size'
+                            else (1500 if setting == 'ai_metadata_audit_max_calls_per_run' else 2))
+                else:
+                    result[setting] = cwa_db.cwa_settings.get(
+                        setting, 100 if setting == 'ai_metadata_audit_batch_size'
+                        else (1500 if setting == 'ai_metadata_audit_max_calls_per_run' else 2))
+
+            for setting in ('ai_metadata_audit_auto_apply_confidence', 'ai_metadata_audit_review_confidence', 'ai_metadata_audit_rate_limit_seconds'):
+                value = request.form.get(setting)
+                if value is not None:
+                    try:
+                        float_value = float(value)
+                        if setting == 'ai_metadata_audit_auto_apply_confidence':
+                            float_value = max(0.5, min(1.0, float_value))  # Clamp between 0.5 and 1.0
+                        elif setting == 'ai_metadata_audit_review_confidence':
+                            float_value = max(0.5, min(1.0, float_value))  # Clamp between 0.5 and 1.0
+                        elif setting == 'ai_metadata_audit_rate_limit_seconds':
+                            float_value = max(0.0, min(60.0, float_value))  # Clamp between 0 and 60 seconds
+                        result[setting] = float_value
+                    except (ValueError, TypeError):
+                        result[setting] = cwa_db.cwa_settings.get(
+                            setting, 0.90 if setting == 'ai_metadata_audit_auto_apply_confidence'
+                            else (0.70 if setting == 'ai_metadata_audit_review_confidence' else 2.0))
+                else:
+                    result[setting] = cwa_db.cwa_settings.get(
+                        setting, 0.90 if setting == 'ai_metadata_audit_auto_apply_confidence'
+                        else (0.70 if setting == 'ai_metadata_audit_review_confidence' else 2.0))
+
+            # Enforce review <= apply and constrain enum settings
+            apply_conf = float(result.get('ai_metadata_audit_auto_apply_confidence', 0.90) or 0.90)
+            review_conf = float(result.get('ai_metadata_audit_review_confidence', 0.70) or 0.70)
+            result['ai_metadata_audit_review_confidence'] = min(review_conf, apply_conf)
+            if str(result.get('ai_metadata_audit_mode', 'audit_only') or 'audit_only') not in ('audit_only', 'fill_missing', 'full'):
+                result['ai_metadata_audit_mode'] = 'audit_only'
+            if str(result.get('ai_metadata_audit_schedule_frequency', 'off') or 'off') not in ('off', 'weekly', 'daily'):
+                result['ai_metadata_audit_schedule_frequency'] = 'off'
+            if str(result.get('ai_metadata_audit_schedule_day', 'sunday') or 'sunday') not in (
+                    'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'):
+                result['ai_metadata_audit_schedule_day'] = 'sunday'
 
 
             # Handle JSON settings

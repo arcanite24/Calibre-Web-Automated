@@ -40,9 +40,12 @@ class BackgroundScheduler:
 
         return cls._instance
 
-    def schedule(self, func, trigger, name=None):
+    def schedule(self, func, trigger, name=None, misfire_grace_time=None):
         if use_APScheduler:
-            return self.scheduler.add_job(func=func, trigger=trigger, name=name)
+            kwargs = {}
+            if misfire_grace_time is not None:
+                kwargs["misfire_grace_time"] = misfire_grace_time
+            return self.scheduler.add_job(func=func, trigger=trigger, name=name, **kwargs)
 
     def remove_job(self, job_id: str):
         if use_APScheduler and job_id:

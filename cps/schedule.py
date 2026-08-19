@@ -71,6 +71,7 @@ def register_scheduled_tasks(reconnect=True):
 
         _schedule_hardcover_auto_fetch(scheduler, timezone_info)
         _schedule_archived_book_cleanup(scheduler, timezone_info)
+        _schedule_ai_metadata_audit(scheduler, timezone_info)
 
         # Kick-off tasks, if they should currently be running
         if should_task_be_running(start, duration):
@@ -89,6 +90,20 @@ def register_startup_tasks():
             check_and_migrate_thumbnails()
         except Exception as ex:
             # Don't let migration failures stop the application
+            pass
+
+        # Reconcile AI metadata audit runs stuck in 'running' after a crash/restart
+        try:
+            import sys as _sys
+            if '/app/calibre-web-automated/scripts/' not in _sys.path:
+                _sys.path.insert(1, '/app/calibre-web-automated/scripts/')
+            from cwa_db import CWA_DB
+            from os import getenv
+            stale_minutes = int(getenv('CWA_METADATA_AUDIT_STALE_RUN_MINUTES', '30') or 30)
+            reconciled = CWA_DB().audit_reconcile_stale_runs(stale_minutes)
+            if reconciled:
+                print(f"[schedule] Marked {reconciled} stale AI metadata audit run(s) as failed", flush=True)
+        except Exception:
             pass
 
         # Rehydrate scheduled auto-send jobs from cwa.db (if any)
@@ -147,9 +162,10 @@ def register_startup_tasks():
             from datetime import datetime
             # wrappers will trigger internal routes themselves
             from .tasks.ops import TaskConvertLibraryRun, TaskEpubFixerRun
+            from .tasks.ai_metadata_audit import TaskAIMetadataAudit
 
             db = CWA_DB()
-            for job_type in ('convert_library', 'epub_fixer'):
+            for job_type in ('convert_library', 'epub_fixer', 'ai_metadata_audit'):
                 try:
                     rows = db.scheduled_get_pending_by_type(job_type)
                 except Exception:
@@ -173,8 +189,10 @@ def register_startup_tasks():
                                 WorkerThread.add(u, TaskConvertLibraryRun(), hidden=False)
                             elif jt == 'epub_fixer':
                                 WorkerThread.add(u, TaskEpubFixerRun(), hidden=False)
+                            elif jt == 'ai_metadata_audit':
+                                WorkerThread.add(u, TaskAIMetadataAudit(trigger_type='scheduled', requested_by=u, scope='all'), hidden=False)
 
-                        job = scheduler.schedule(func=_rehydrate_trigger, trigger=DateTrigger(run_date=run_at_local), name=f"rehydrated {job_type} {schedule_id}")
+                        job = scheduler.schedule(func=_rehydrate_trigger, trigger=DateTrigger(run_date=run_at_local), name=f"rehydrated {job_type} {schedule_id}", misfire_grace_time=300)
                         try:
                             if job is not None:
                                 db.scheduled_update_job_id(schedule_id, str(job.id))
@@ -312,6 +330,57 @@ def _schedule_hardcover_auto_fetch(scheduler, timezone_info):
         
         if trigger:
             scheduler.schedule_task(task_lambda, user='System', trigger=trigger, name=name, hidden=False)
+    except Exception:
+        # Scheduling is best-effort; never block startup
+        pass
+
+
+def _schedule_ai_metadata_audit(scheduler, timezone_info):
+    """Schedule recurring AI metadata audit runs from CWA settings.
+
+    Mirrors _schedule_hardcover_auto_fetch: off/weekly/daily x day x hour ->
+    CronTrigger. Settings are read at fire time by the task; the lambda only
+    constructs a scheduled task (scope 'all').
+    """
+    try:
+        import sys as _sys
+        if '/app/calibre-web-automated/scripts/' not in _sys.path:
+            _sys.path.insert(1, '/app/calibre-web-automated/scripts/')
+        from cwa_db import CWA_DB
+        from .tasks.ai_metadata_audit import TaskAIMetadataAudit
+        from apscheduler.triggers.cron import CronTrigger
+
+        db = CWA_DB()
+        cwa_settings = db.get_cwa_settings()
+
+        enabled = bool(cwa_settings.get('ai_metadata_audit_enabled', 0))
+        if not enabled:
+            return
+
+        frequency = (cwa_settings.get('ai_metadata_audit_schedule_frequency') or 'off').strip().lower()
+        if frequency not in ('weekly', 'daily'):
+            return
+
+        schedule_day = (cwa_settings.get('ai_metadata_audit_schedule_day') or 'sunday').strip().lower()
+        try:
+            schedule_hour = int(cwa_settings.get('ai_metadata_audit_schedule_hour', 2))
+        except (TypeError, ValueError):
+            schedule_hour = 2
+        schedule_hour = max(0, min(23, schedule_hour))
+
+        day_map = {
+            'monday': 'mon', 'tuesday': 'tue', 'wednesday': 'wed',
+            'thursday': 'thu', 'friday': 'fri', 'saturday': 'sat', 'sunday': 'sun',
+        }
+
+        if frequency == 'daily':
+            trigger = CronTrigger(hour=schedule_hour, minute=0, timezone=timezone_info)
+        else:
+            day_abbr = day_map.get(schedule_day, 'sun')
+            trigger = CronTrigger(day_of_week=day_abbr, hour=schedule_hour, minute=0, timezone=timezone_info)
+
+        task_lambda = lambda: TaskAIMetadataAudit(trigger_type='scheduled', requested_by='System', scope='all')
+        scheduler.schedule_task(task_lambda, user='System', trigger=trigger, name='AI metadata audit', hidden=False)
     except Exception:
         # Scheduling is best-effort; never block startup
         pass

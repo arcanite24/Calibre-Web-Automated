@@ -10,7 +10,7 @@ import os
 from sqlite3 import Error as sqlError
 import re
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from tabulate import tabulate
 
@@ -151,14 +151,20 @@ class CWA_DB:
                 try:
                     setting_value = int(setting_value)
                 except ValueError:
-                    pass
+                    try:
+                        setting_value = float(setting_value)
+                    except ValueError:
+                        pass
             else:
                 # Simple value at end of line
                 setting_value = remainder
                 try:
                     setting_value = int(setting_value)
                 except ValueError:
-                    pass
+                    try:
+                        setting_value = float(setting_value)
+                    except ValueError:
+                        pass
 
             default_settings |= {setting_name:setting_value}
 
@@ -524,10 +530,10 @@ class CWA_DB:
                 cwa_settings[key] = default_value
 
         # Define which settings should remain as integers (not converted to boolean)
-        integer_settings = ['ingest_timeout_minutes', 'ingest_stale_temp_minutes', 'ingest_stale_temp_interval', 'auto_send_delay_minutes', 'hardcover_auto_fetch_batch_size', 'hardcover_auto_fetch_schedule_hour', 'duplicate_scan_hour', 'duplicate_scan_chunk_size', 'duplicate_scan_debounce_seconds', 'duplicate_auto_resolve_cooldown_minutes', 'archived_cleanup_schedule_hour', 'cover_download_max_mb']
+        integer_settings = ['ingest_timeout_minutes', 'ingest_stale_temp_minutes', 'ingest_stale_temp_interval', 'auto_send_delay_minutes', 'hardcover_auto_fetch_batch_size', 'hardcover_auto_fetch_schedule_hour', 'duplicate_scan_hour', 'duplicate_scan_chunk_size', 'duplicate_scan_debounce_seconds', 'duplicate_auto_resolve_cooldown_minutes', 'archived_cleanup_schedule_hour', 'cover_download_max_mb', 'ai_metadata_audit_batch_size', 'ai_metadata_audit_max_calls_per_run', 'ai_metadata_audit_schedule_hour']
         
         # Define which settings should remain as floats (not converted to boolean)
-        float_settings = ['hardcover_auto_fetch_min_confidence', 'hardcover_auto_fetch_rate_limit']
+        float_settings = ['hardcover_auto_fetch_min_confidence', 'hardcover_auto_fetch_rate_limit', 'ai_metadata_audit_auto_apply_confidence', 'ai_metadata_audit_review_confidence', 'ai_metadata_audit_rate_limit_seconds']
         
         # Define which settings should remain as JSON strings (not split by comma)
         json_settings = ['metadata_provider_hierarchy', 'metadata_providers_enabled', 'duplicate_format_priority']
@@ -882,6 +888,303 @@ class CWA_DB:
         except Exception as e:
             print(f"[cwa-db] ERROR fetching pending scheduled jobs for {job_type}: {e}")
             return []
+
+    # ---------------------------------------------------------------------------
+    # AI metadata audit helpers
+    # ---------------------------------------------------------------------------
+
+    def _audit_row_to_dict(self, row):
+        if not row:
+            return None
+        cols = [d[0] for d in self.cur.description]
+        return dict(zip(cols, row))
+
+    def audit_claim_run(self, scope, mode, batch_size, ai_enabled, trigger_type, requested_by, task_id):
+        """Atomically claim a new audit run.
+
+        The partial unique index uq_audit_runs_running permits exactly one
+        status='running' row, so the INSERT itself is the concurrency claim.
+        Returns (run_id, is_new) or (None, False) when another run is active
+        or the insert failed.
+        """
+        try:
+            started = datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+            self.cur.execute(
+                """
+                INSERT INTO cwa_metadata_audit_runs
+                    (started_at_utc, trigger_type, requested_by, scope, mode,
+                     ai_enabled, batch_size, status, last_heartbeat, task_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'running', ?, ?)
+                """,
+                (started, str(trigger_type), requested_by, str(scope), str(mode),
+                 int(ai_enabled), int(batch_size), started, task_id)
+            )
+            self.con.commit()
+            return self.cur.lastrowid, True
+        except sqlite3.IntegrityError:
+            return None, False
+        except Exception as e:
+            print(f"[cwa-db] ERROR claiming audit run: {e}")
+            return None, False
+
+    def audit_get_run(self, run_id):
+        try:
+            row = self.cur.execute(
+                "SELECT * FROM cwa_metadata_audit_runs WHERE id=?", (int(run_id),)
+            ).fetchone()
+            return self._audit_row_to_dict(row)
+        except Exception as e:
+            print(f"[cwa-db] ERROR fetching audit run {run_id}: {e}")
+            return None
+
+    def audit_get_active_run(self):
+        try:
+            row = self.cur.execute(
+                "SELECT * FROM cwa_metadata_audit_runs WHERE status='running' ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+            return self._audit_row_to_dict(row)
+        except Exception as e:
+            print(f"[cwa-db] ERROR fetching active audit run: {e}")
+            return None
+
+    def audit_list_runs(self, limit=50):
+        try:
+            rows = self.cur.execute(
+                """
+                SELECT id, started_at_utc, finished_at_utc, trigger_type, requested_by,
+                       scope, mode, status, batch_size, books_processed, books_ok,
+                       issues_found, auto_applied, queued_review, errors, ai_calls,
+                       duration_seconds, cursor_book_id, backup_path, log_path, error_message
+                FROM cwa_metadata_audit_runs
+                ORDER BY id DESC LIMIT ?
+                """,
+                (int(limit),)
+            ).fetchall()
+            return [self._audit_row_to_dict(r) for r in rows]
+        except Exception as e:
+            print(f"[cwa-db] ERROR listing audit runs: {e}")
+            return []
+
+    def audit_heartbeat(self, run_id, cursor_book_id=None, **counters):
+        """Update the run heartbeat, resume cursor and any counters."""
+        try:
+            now = datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+            sets = ["last_heartbeat=?"]
+            params = [now]
+            if cursor_book_id is not None:
+                sets.append("cursor_book_id=?")
+                params.append(int(cursor_book_id))
+            for key in ("books_processed", "books_ok", "issues_found", "auto_applied",
+                        "queued_review", "errors", "ai_calls", "cancel_requested"):
+                if key in counters and counters[key] is not None:
+                    sets.append(f"{key}=?")
+                    params.append(int(counters[key]))
+            params.append(int(run_id))
+            self.cur.execute(
+                f"UPDATE cwa_metadata_audit_runs SET {', '.join(sets)} WHERE id=?",
+                params
+            )
+            self.con.commit()
+        except Exception as e:
+            print(f"[cwa-db] ERROR updating audit run heartbeat {run_id}: {e}")
+
+    def audit_finish_run(self, run_id, status, error_message=None, duration_seconds=None):
+        try:
+            now = datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+            self.cur.execute(
+                """
+                UPDATE cwa_metadata_audit_runs
+                SET status=?, finished_at_utc=?, last_heartbeat=?,
+                    error_message=COALESCE(?, error_message),
+                    duration_seconds=COALESCE(?, duration_seconds)
+                WHERE id=?
+                """,
+                (str(status), now, now, error_message, duration_seconds, int(run_id))
+            )
+            self.con.commit()
+        except Exception as e:
+            print(f"[cwa-db] ERROR finishing audit run {run_id}: {e}")
+
+    def audit_reconcile_stale_runs(self, stale_minutes=30):
+        """Mark runs stuck in 'running' past the stale bound as 'failed'.
+
+        Called at startup and before claiming a new run. Returns the number of
+        runs reconciled.
+        """
+        try:
+            bound = (datetime.utcnow() - timedelta(minutes=int(stale_minutes))).strftime('%Y-%m-%dT%H:%M:%SZ')
+            self.cur.execute(
+                """
+                UPDATE cwa_metadata_audit_runs
+                SET status='failed', finished_at_utc=COALESCE(finished_at_utc, ?),
+                    error_message='Interrupted: run was stale (container restart or crash)'
+                WHERE status='running' AND (last_heartbeat IS NULL OR last_heartbeat < ?)
+                """,
+                (bound, bound)
+            )
+            self.con.commit()
+            return self.cur.rowcount
+        except Exception as e:
+            print(f"[cwa-db] ERROR reconciling stale audit runs: {e}")
+            return 0
+
+    def audit_add_finding(self, run_id, book_id, book_title, author, severity, excerpt_digest,
+                          ai_verdict, provider_matches, selected_provider, confidence,
+                          action, applied_fields, review_queue_id=None):
+        try:
+            created = datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+            self.cur.execute(
+                """
+                INSERT INTO cwa_metadata_audit_findings
+                    (run_id, book_id, book_title, author, severity, excerpt_digest,
+                     ai_verdict, provider_matches, selected_provider, confidence,
+                     action, applied_fields, review_queue_id, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (int(run_id), int(book_id), str(book_title)[:500], str(author)[:500], str(severity),
+                 str(excerpt_digest or '')[:12], ai_verdict or '{}', int(provider_matches or 0),
+                 str(selected_provider or '')[:64], float(confidence or 0.0),
+                 str(action), applied_fields or '{}', review_queue_id, created)
+            )
+            self.con.commit()
+            return self.cur.lastrowid
+        except Exception as e:
+            print(f"[cwa-db] ERROR adding audit finding: {e}")
+            return None
+
+    def audit_findings_for_run(self, run_id, limit=2000):
+        try:
+            rows = self.cur.execute(
+                """
+                SELECT * FROM cwa_metadata_audit_findings
+                WHERE run_id=? ORDER BY id ASC LIMIT ?
+                """,
+                (int(run_id), int(limit))
+            ).fetchall()
+            return [self._audit_row_to_dict(r) for r in rows]
+        except Exception as e:
+            print(f"[cwa-db] ERROR fetching findings for run {run_id}: {e}")
+            return []
+
+    def audit_findings_for_book(self, book_id, limit=20):
+        try:
+            rows = self.cur.execute(
+                """
+                SELECT * FROM cwa_metadata_audit_findings
+                WHERE book_id=? ORDER BY id DESC LIMIT ?
+                """,
+                (int(book_id), int(limit))
+            ).fetchall()
+            return [self._audit_row_to_dict(r) for r in rows]
+        except Exception as e:
+            print(f"[cwa-db] ERROR fetching findings for book {book_id}: {e}")
+            return []
+
+    def audit_add_review_item(self, run_id, book_id, book_title, book_authors, excerpt_digest,
+                              fingerprint, ai_summary, candidates_json, confidence, reasons):
+        """Queue a book for review. INSERT OR IGNORE enforces one pending row
+        per book (partial unique index uq_ai_review_pending)."""
+        try:
+            created = datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+            self.cur.execute(
+                """
+                INSERT OR IGNORE INTO cwa_ai_metadata_review_queue
+                    (run_id, book_id, book_title, book_authors, excerpt_digest,
+                     current_metadata_fingerprint, ai_summary, candidates_json,
+                     confidence, reasons, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (int(run_id), int(book_id), str(book_title)[:500], str(book_authors)[:500],
+                 str(excerpt_digest or '')[:12], str(fingerprint), str(ai_summary)[:500],
+                 candidates_json or '[]', float(confidence or 0.0), str(reasons or ''),
+                 created)
+            )
+            self.con.commit()
+            return self.cur.rowcount > 0
+        except Exception as e:
+            print(f"[cwa-db] ERROR adding audit review item: {e}")
+            return False
+
+    def audit_review_item(self, queue_id):
+        try:
+            row = self.cur.execute(
+                "SELECT * FROM cwa_ai_metadata_review_queue WHERE id=?", (int(queue_id),)
+            ).fetchone()
+            return self._audit_row_to_dict(row)
+        except Exception as e:
+            print(f"[cwa-db] ERROR fetching review item {queue_id}: {e}")
+            return None
+
+    def audit_review_pending_list(self, limit=100, offset=0):
+        try:
+            rows = self.cur.execute(
+                """
+                SELECT * FROM cwa_ai_metadata_review_queue
+                WHERE status='pending' ORDER BY id ASC LIMIT ? OFFSET ?
+                """,
+                (int(limit), int(offset))
+            ).fetchall()
+            return [self._audit_row_to_dict(r) for r in rows]
+        except Exception as e:
+            print(f"[cwa-db] ERROR listing pending review items: {e}")
+            return []
+
+    def audit_review_count_pending(self):
+        try:
+            row = self.cur.execute(
+                "SELECT COUNT(*) FROM cwa_ai_metadata_review_queue WHERE status='pending'"
+            ).fetchone()
+            return int(row[0] or 0)
+        except Exception as e:
+            print(f"[cwa-db] ERROR counting pending review items: {e}")
+            return 0
+
+    def audit_review_transition(self, queue_id, status, reviewed_by):
+        """Atomically move a pending review item to a terminal state.
+
+        Only transitions from 'pending' succeed (rowcount gate), so two
+        concurrent Accepts cannot both apply.
+        """
+        try:
+            now = datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+            self.cur.execute(
+                """
+                UPDATE cwa_ai_metadata_review_queue
+                SET status=?, reviewed_at=?, reviewed_by=?
+                WHERE id=? AND status='pending'
+                """,
+                (str(status), now, reviewed_by, int(queue_id))
+            )
+            self.con.commit()
+            return self.cur.rowcount > 0
+        except Exception as e:
+            print(f"[cwa-db] ERROR transitioning review item {queue_id}: {e}")
+            return False
+
+    def audit_verdict_cache_get(self, cache_key):
+        try:
+            row = self.cur.execute(
+                "SELECT result_json FROM cwa_ai_verdict_cache WHERE cache_key=?",
+                (str(cache_key),)
+            ).fetchone()
+            return row[0] if row else None
+        except Exception as e:
+            print(f"[cwa-db] ERROR reading verdict cache: {e}")
+            return None
+
+    def audit_verdict_cache_put(self, cache_key, pass_name, book_id, result_json):
+        try:
+            created = datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+            self.cur.execute(
+                """
+                INSERT OR REPLACE INTO cwa_ai_verdict_cache(cache_key, pass_name, book_id, result_json, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (str(cache_key), str(pass_name), int(book_id), result_json, created)
+            )
+            self.con.commit()
+        except Exception as e:
+            print(f"[cwa-db] ERROR writing verdict cache: {e}")
 
     def log_activity(self, user_id, user_name, event_type, item_id=None, item_title=None, extra_data=None):
         """Logs a user activity event to the database with device detection."""

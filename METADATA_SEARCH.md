@@ -1,5 +1,10 @@
 # Fast, AI-assisted metadata search
 
+> Batch library-wide verification and enrichment (audit runs, review queue,
+> auto-apply) is a separate feature documented in
+> `AI_METADATA_AUDIT_PLAN.md`; this document covers the interactive
+> per-book metadata modal.
+
 The interactive metadata modal uses a deadline-bound search service rather than
 waiting for every installed metadata provider. Provider calls run concurrently,
 results are cached, deduplicated by ISBN or normalized title/author, ranked
