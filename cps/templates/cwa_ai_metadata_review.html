@@ -55,9 +55,11 @@
 <script>
   $(document).ready(function () {
     function apiPost(url) {
+      var csrfToken = $("input[name='csrf_token']").val() || '';
       return fetch(getPath() + url, {
         method: 'POST',
-        credentials: 'same-origin'
+        credentials: 'same-origin',
+        headers: { 'X-CSRFToken': csrfToken }
       }).then(function (r) {
         if (!r.ok) {
           return r.json().then(function (err) { throw new Error((err && err.error) || 'HTTP ' + r.status); });

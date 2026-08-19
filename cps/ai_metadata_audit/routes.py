@@ -302,23 +302,36 @@ def findings(run_id):
     )
 
 
+def _parse_review_items(items):
+    """Decode JSON columns of review rows into Python values.
+
+    Returns a NEW list; mutating the loop variable in place would leave the
+    caller's rows untouched (string JSON columns would reach the template).
+    """
+    parsed = []
+    for item in items:
+        row = dict(item)
+        try:
+            row["candidates_json"] = json.loads(row.get("candidates_json") or "[]")
+        except (TypeError, ValueError, json.JSONDecodeError):
+            row["candidates_json"] = []
+        try:
+            row["reasons"] = json.loads(row.get("reasons") or "[]")
+        except (TypeError, ValueError, json.JSONDecodeError):
+            row["reasons"] = []
+        parsed.append(row)
+    return parsed
+
+
 @ai_metadata_audit.route("/cwa-ai-metadata-audit/review", methods=["GET"])
 @user_login_required
 def review_queue():
     _admin_required()
     cwa = CWA_DB()
     page = max(0, int(request.args.get("page", 0) or 0))
-    items = cwa.audit_review_pending_list(limit=REVIEW_PAGE_SIZE, offset=page * REVIEW_PAGE_SIZE)
-    for item in items:
-        item = dict(item)
-        try:
-            item["candidates_json"] = json.loads(item.get("candidates_json") or "[]")
-        except (TypeError, ValueError, json.JSONDecodeError):
-            item["candidates_json"] = []
-        try:
-            item["reasons"] = json.loads(item.get("reasons") or "[]")
-        except (TypeError, ValueError, json.JSONDecodeError):
-            item["reasons"] = []
+    items = _parse_review_items(
+        cwa.audit_review_pending_list(limit=REVIEW_PAGE_SIZE, offset=page * REVIEW_PAGE_SIZE)
+    )
     total = cwa.audit_review_count_pending()
     return render_title_template(
         "cwa_ai_metadata_review.html",

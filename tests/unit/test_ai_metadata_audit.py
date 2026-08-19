@@ -321,6 +321,31 @@ class TestClientComplete:
 
 
 @pytest.mark.unit
+class TestReviewItemParsing:
+    def test_parse_review_items_decodes_json_columns(self):
+        from cps.ai_metadata_audit.routes import _parse_review_items
+
+        raw = [
+            {
+                "id": 1,
+                "candidates_json": '[{"title": "Real Book", "authors": ["Ada"]}]',
+                "reasons": '["ambiguous"]',
+            }
+        ]
+        parsed = _parse_review_items(raw)
+        assert isinstance(parsed[0]["candidates_json"], list)
+        assert parsed[0]["candidates_json"][0]["title"] == "Real Book"
+        assert parsed[0]["reasons"] == ["ambiguous"]
+
+    def test_parse_review_items_handles_invalid_json(self):
+        from cps.ai_metadata_audit.routes import _parse_review_items
+
+        parsed = _parse_review_items([{"id": 1, "candidates_json": "not-json", "reasons": None}])
+        assert parsed[0]["candidates_json"] == []
+        assert parsed[0]["reasons"] == []
+
+
+@pytest.mark.unit
 class TestWorkerStatusParsing:
     def test_worker_status_surfaces_on_failure(self, monkeypatch, tmp_path):
         monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")

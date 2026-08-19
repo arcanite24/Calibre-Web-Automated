@@ -25,10 +25,14 @@
   }
 
   function apiPost(url, body) {
+    var csrfToken = $("input[name='csrf_token']").val() || '';
     return fetch(getPath() + url, {
       method: 'POST',
       credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'X-CSRFToken': csrfToken
+      },
       body: body || ''
     }).then(function (r) {
       if (!r.ok) {
