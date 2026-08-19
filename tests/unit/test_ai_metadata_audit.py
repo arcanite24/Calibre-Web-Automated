@@ -248,7 +248,7 @@ class TestAuditDBHelpers:
         assert settings["ai_metadata_audit_review_confidence"] == 0.7
         assert settings["ai_metadata_audit_batch_size"] == 100
         assert settings["ai_metadata_audit_mode"] == "audit_only"
-        assert settings["ai_metadata_audit_include_cover"] == 0
+        assert settings["ai_metadata_audit_include_cover"] == 1
 
 
 class _FakeResponse:

@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import io
 import json
 import os
 import posixpath
@@ -53,6 +55,19 @@ class BookExcerpt:
     @property
     def text(self) -> str:
         return "FIRST PAGES:\n{}\n\nLAST PAGES:\n{}".format(self.first, self.last)
+
+
+def _guess_image_mime(data: bytes) -> str:
+    """Sniff common image formats from magic bytes."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if data[:4] == b"GIF8":
+        return "image/gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return "image/jpeg"
 
 
 def _clean_text(value: str) -> str:
@@ -275,23 +290,45 @@ class OpenRouterMetadataClient:
             raise MetadataAIUnavailable("OpenRouter metadata inference worker returned invalid output") from None
 
     def _build_payload(self, prompt: str, schema_name: str, schema: Dict[str, Any],
-                       max_tokens: int, model: str) -> Dict[str, Any]:
+                       max_tokens: int, model: str,
+                       images: Sequence[bytes] = ()) -> Dict[str, Any]:
         """Single payload constructor.
 
         Every pass inherits the same privacy/routing block: zero-data-retention
         provider routing (also top-level, defense in depth), data-collection
-        denied, reasoning disabled, strict JSON Schema output.
+        denied, reasoning disabled, strict JSON Schema output. When images are
+        present the user message becomes a content array (text + image_url
+        data parts) so vision models receive the same block.
         """
+        messages: List[Dict[str, Any]] = [
+            {"role": "system", "content": "You are a careful multilingual book cataloger. Never fabricate bibliographic facts."},
+        ]
+        image_parts = []
+        for image in list(images or [])[:2]:
+            image_parts.append({
+                "type": "image_url",
+                "image_url": {"url": "data:{};base64,{}".format(_guess_image_mime(image), base64.b64encode(image).decode("ascii"))},
+            })
+        if image_parts:
+            user_content: Any = [{"type": "text", "text": prompt}] + image_parts
+        else:
+            user_content = prompt
+        messages.append({"role": "user", "content": user_content})
+        # require_parameters restricts routing to providers supporting every
+        # parameter; no provider supports image input + strict structured
+        # output + all params, so it is dropped for vision calls (zdr and
+        # data_collection deny are preserved).
         return {
             "model": model,
-            "messages": [
-                {"role": "system", "content": "You are a careful multilingual book cataloger. Never fabricate bibliographic facts."},
-                {"role": "user", "content": prompt},
-            ],
+            "messages": messages,
             "reasoning": {"enabled": False, "exclude": True},
             "temperature": 0,
             "max_tokens": int(max_tokens),
-            "provider": {"require_parameters": True, "data_collection": "deny", "zdr": True},
+            "provider": {
+                "require_parameters": not bool(image_parts),
+                "data_collection": "deny",
+                "zdr": True,
+            },
             "zdr": True,
             "response_format": {
                 "type": "json_schema",
@@ -301,25 +338,29 @@ class OpenRouterMetadataClient:
 
     def complete(self, prompt: str, schema: Dict[str, Any], max_tokens: int,
                  timeout: Optional[float] = None, cache_key_extra: Sequence[Any] = (),
-                 schema_name: str = "metadata_inference", model: Optional[str] = None) -> Dict[str, Any]:
+                 schema_name: str = "metadata_inference", model: Optional[str] = None,
+                 images: Sequence[bytes] = ()) -> Dict[str, Any]:
         """Generic structured-output completion with pass-aware caching.
 
         cache_key_extra must contain every input that shapes the output
         (excerpt digest prefix, stable metadata fingerprint, provider-records
         fingerprint for selection passes) plus a pass identifier, otherwise
-        cached verdicts can be reused across passes or stale inputs.
+        cached verdicts can be reused across passes or stale inputs. Images
+        (book cover bytes, bounded by the caller) are fingerprinted into the
+        cache key so vision verdicts are keyed by the exact image.
         """
         api_key = os.getenv("OPENROUTER_API_KEY", "").strip()
         if not api_key:
             raise MetadataAIUnavailable("OpenRouter is not configured")
         model = (model or os.getenv("OPENROUTER_METADATA_MODEL", "deepseek/deepseek-v4-flash-0731")).strip()
-        key_parts = [str(part) for part in cache_key_extra if part is not None] + [model, schema_name]
+        image_digests = [hashlib.sha256(image).hexdigest()[:16] for image in (images or [])]
+        key_parts = [str(part) for part in cache_key_extra if part is not None] + [model, schema_name] + image_digests
         cache_key = hashlib.sha256("\0".join(key_parts).encode("utf-8")).hexdigest()
         cached = self._cache.get(cache_key)
         if cached and cached[0] > time.monotonic():
             return dict(cached[1])
 
-        payload = self._build_payload(prompt, schema_name, schema, max_tokens, model)
+        payload = self._build_payload(prompt, schema_name, schema, max_tokens, model, images=images)
         if timeout is None:
             timeout = float(os.getenv("CWA_METADATA_AI_TIMEOUT_SECONDS", "12"))
         hard_timeout = max(2.0, min(30.0, timeout))

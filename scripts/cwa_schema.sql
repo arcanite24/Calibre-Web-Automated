@@ -111,7 +111,7 @@ CREATE TABLE IF NOT EXISTS cwa_settings(
     ai_metadata_audit_rate_limit_seconds REAL DEFAULT 2.0 NOT NULL,
     ai_metadata_audit_verify_complete_books SMALLINT DEFAULT 1 NOT NULL,
     ai_metadata_audit_verify_applied SMALLINT DEFAULT 1 NOT NULL,
-    ai_metadata_audit_include_cover SMALLINT DEFAULT 0 NOT NULL,
+    ai_metadata_audit_include_cover SMALLINT DEFAULT 1 NOT NULL,
     ai_metadata_audit_max_calls_per_run INTEGER DEFAULT 1500 NOT NULL,
     ai_metadata_audit_schedule_frequency TEXT DEFAULT 'off' NOT NULL,
     ai_metadata_audit_schedule_day TEXT DEFAULT 'sunday' NOT NULL,

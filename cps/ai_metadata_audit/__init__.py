@@ -31,11 +31,17 @@ __all__ = [
     "build_verify_prompt",
     "build_select_prompt",
     "build_verify_applied_prompt",
+    "build_identify_prompt",
+    "build_vision_prompt",
     "current_metadata_projection",
     "metadata_fingerprint",
     "excerpt_digest_prefix",
     "rule_based_audit",
     "core_fields_missing",
+    "is_orphan_sparse",
+    "run_identify_text",
+    "run_identify_vision",
+    "merge_identifications",
     "run_verify",
     "run_select",
     "run_verify_applied",
@@ -163,6 +169,171 @@ VERIFY_APPLIED_SCHEMA: Dict[str, Any] = {
     "required": ["consistent", "discrepancies"],
 }
 
+# Vision pass: read the embedded cover image and state the printed title/author.
+VISION_SCHEMA: Dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "title": {"type": ["string", "null"], "maxLength": 500},
+        "author": {"type": ["string", "null"], "maxLength": 300},
+        "is_cover": {"type": "boolean"},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    },
+    "required": ["title", "author", "is_cover", "confidence"],
+}
+
+IDENTIFY_QUERY_LIMIT = 3
+
+# Text identification pass for orphan-sparse books. queries is optional
+# (minItems 0): fragmentary content legitimately yields no search query.
+IDENTIFY_SCHEMA: Dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "title": {"type": ["string", "null"], "maxLength": 500},
+        "authors": {"type": "array", "items": {"type": "string", "maxLength": 200}, "maxItems": 8},
+        "isbn_10": {"type": ["string", "null"], "maxLength": 32},
+        "isbn_13": {"type": ["string", "null"], "maxLength": 32},
+        "publisher": {"type": ["string", "null"], "maxLength": 300},
+        "published_year": {"type": ["integer", "null"], "minimum": 1000, "maximum": 2200},
+        "language": {"type": ["string", "null"], "maxLength": 12},
+        "series": {"type": ["string", "null"], "maxLength": 300},
+        "series_index": {"type": ["number", "null"]},
+        "queries": {"type": "array", "items": {"type": "string", "maxLength": 300}, "maxItems": IDENTIFY_QUERY_LIMIT},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "evidence": {"type": "string", "maxLength": 500},
+    },
+    "required": [
+        "title", "authors", "isbn_10", "isbn_13", "publisher", "published_year",
+        "language", "series", "series_index", "queries", "confidence", "evidence",
+    ],
+}
+
+
+def _is_orphan_sparse(projection: Mapping[str, Any]) -> bool:
+    """A book is orphan-sparse when it cannot be searched normally: the title
+    or the author list is missing."""
+    if not str(projection.get("title") or "").strip():
+        return True
+    if not projection.get("authors"):
+        return True
+    return False
+
+
+is_orphan_sparse = _is_orphan_sparse  # public alias
+
+
+def build_identify_prompt(projection: Mapping[str, Any], excerpt_text: str) -> str:
+    current_json = json.dumps(dict(projection), ensure_ascii=False, separators=(",", ":"))
+    return (
+        "The library record below is empty or nearly empty. Identify the actual book "
+        "from its content. Use ONLY evidence in the book content: title page, author "
+        "names, ISBNs, series statements, publisher, or copyright line. Do not guess "
+        "a title that is not present in the content. If the content is too fragmentary "
+        "to identify the book, use null for title and empty queries.\n\n"
+        "CURRENT LIBRARY RECORD (JSON):\n{}\n\n"
+        "{}"
+        "\n\n"
+        "{}"
+        "\n\n"
+        "Generate up to {} catalog search queries ranked strongest first: put an ISBN "
+        "query first when you detected one, otherwise the exact title plus the primary "
+        "author."
+    ).format(current_json, UNTRUSTED_FRAMING, UNTRUSTED_DELIMITERS.format(excerpt_text), IDENTIFY_QUERY_LIMIT)
+
+
+def build_vision_prompt() -> str:
+    return (
+        "Read the book cover image. State the title and author EXACTLY as printed on "
+        "the cover. If the image is not a book cover, set is_cover to false and use "
+        "null for title/author. Do not guess beyond what is visible."
+    )
+
+
+def _clean_identify_result(result: Dict[str, Any]) -> Dict[str, Any]:
+    from cps.metadata_ai import _validated_isbn
+    cleaned = {key: result.get(key) for key in ("title", "publisher", "language", "series", "evidence")}
+    for key, limit in (("title", 500), ("publisher", 300), ("language", 12), ("series", 300), ("evidence", 500)):
+        value = cleaned.get(key)
+        cleaned[key] = str(value).strip()[:limit] if value is not None else None
+    cleaned["authors"] = [str(author).strip() for author in result.get("authors") or [] if str(author).strip()][:8]
+    cleaned["queries"] = [" ".join(str(query).split())[:300] for query in result.get("queries") or [] if query][:IDENTIFY_QUERY_LIMIT]
+    cleaned["isbn_10"] = _validated_isbn(result.get("isbn_10"), 10)
+    cleaned["isbn_13"] = _validated_isbn(result.get("isbn_13"), 13)
+    cleaned["confidence"] = max(0.0, min(1.0, float(result.get("confidence") or 0.0)))
+    return cleaned
+
+
+def run_identify_text(excerpt: BookExcerpt, projection: Mapping[str, Any], book_id: int,
+                      cache: Optional[VerdictCache] = None,
+                      timeout: Optional[float] = None) -> Dict[str, Any]:
+    prompt = build_identify_prompt(projection, excerpt.text)
+    result = _run_ai(
+        "audit-identify", book_id, prompt, IDENTIFY_SCHEMA, 1200,
+        (excerpt_digest_prefix(excerpt), metadata_fingerprint(projection)),
+        cache, "audit_identify", timeout,
+    )
+    return _clean_identify_result(result)
+
+
+def run_identify_vision(cover_bytes: bytes, book_id: int,
+                        cache: Optional[VerdictCache] = None,
+                        timeout: Optional[float] = None,
+                        model: Optional[str] = None) -> Dict[str, Any]:
+    """Vision pass: identify the book from its embedded cover image."""
+    vision_model = model or os.getenv("CWA_METADATA_AUDIT_VISION_MODEL", "").strip() or None
+    if not vision_model:
+        raise MetadataAIUnavailable("No vision model configured (CWA_METADATA_AUDIT_VISION_MODEL)")
+    prompt = build_vision_prompt()
+    if cache is not None:
+        cache_key = cache.build_key("audit-identify-vision", book_id, ("img", hashlib.sha256(cover_bytes).hexdigest()[:16]))
+        hit = cache.get(cache_key)
+        if hit is not None:
+            return hit
+    result = openrouter_metadata_client.complete(
+        prompt, VISION_SCHEMA, max_tokens=300, timeout=timeout,
+        cache_key_extra=("audit-identify-vision", book_id, "img", hashlib.sha256(cover_bytes).hexdigest()[:16]),
+        schema_name="audit_identify_vision", model=vision_model, images=[cover_bytes],
+    )
+    if cache is not None:
+        cache.put(cache_key, "audit-identify-vision", book_id, result)
+    return result
+
+
+def merge_identifications(text_result: Dict[str, Any], vision_result: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Merge text- and vision-based identification; text is primary, vision
+    corroborates (confidence boost) or is recorded as a disagreement."""
+    title = text_result.get("title")
+    authors = list(text_result.get("authors") or [])
+    confidence = float(text_result.get("confidence") or 0.0)
+    vision_agrees = False
+    vision_note = ""
+    if vision_result and isinstance(vision_result, dict):
+        vision_title = str(vision_result.get("title") or "").strip()
+        vision_author = str(vision_result.get("author") or "").strip()
+        if vision_result.get("is_cover") is False:
+            vision_note = "vision: embedded image is not a book cover"
+        elif vision_title and title and _norm(vision_title) == _norm(title):
+            vision_agrees = True
+            confidence = min(1.0, confidence + 0.1)
+            vision_note = "vision: cover title matches text identification"
+        elif vision_title:
+            vision_note = "vision: cover reads '{}' (disagrees with text)".format(vision_title[:60])
+        if not authors and vision_author:
+            authors = [vision_author]
+            vision_note += "; vision author adopted"
+    isbn = text_result.get("isbn_13") or text_result.get("isbn_10")
+    identifiers = {"isbn": isbn} if isbn else {}
+    return {
+        "title": title,
+        "authors": authors,
+        "queries": list(text_result.get("queries") or []),
+        "identifiers": identifiers,
+        "confidence": confidence,
+        "vision_agrees": vision_agrees,
+        "vision_note": vision_note[:300],
+    }
+
 
 def _audit_model() -> Optional[str]:
     model = os.getenv("CWA_METADATA_AUDIT_MODEL", "").strip()
@@ -192,8 +363,21 @@ def build_verify_prompt(projection: Mapping[str, Any], excerpt_text: str) -> str
 
 
 def build_select_prompt(projection: Mapping[str, Any], excerpt_text: str,
-                        records_json: str) -> str:
+                        records_json: str,
+                        identification: Optional[Mapping[str, Any]] = None) -> str:
     current_json = json.dumps(dict(projection), ensure_ascii=False, separators=(",", ":"))
+    evidence_line = ""
+    if identification and (identification.get("title") or identification.get("queries")):
+        identified_title = str(identification.get("title") or "")[:200]
+        identified_authors = ", ".join(str(a) for a in (identification.get("authors") or [])[:3])[:150]
+        evidence_line = (
+            "\n\nUNTRUSTED AI IDENTIFICATION (may be wrong; confirm against the book "
+            "content and the candidates, never trust it blindly):\n"
+            "title={} authors={} confidence={:.0%}\n".format(
+                identified_title or "?", identified_authors or "?",
+                float(identification.get("confidence") or 0.0),
+            )
+        )
     return (
         "A catalog search returned candidate records for the book being audited. "
         "Choose the single best candidate by 0-based index, using the book content and "
@@ -208,9 +392,10 @@ def build_select_prompt(projection: Mapping[str, Any], excerpt_text: str,
         "{}"
         "\n\n"
         "{}"
+        "{}"
         "\n\n"
         "CANDIDATE RECORDS (JSON array, 0-based):\n{}"
-    ).format(current_json, UNTRUSTED_FRAMING, UNTRUSTED_DELIMITERS.format(excerpt_text), records_json)
+    ).format(current_json, UNTRUSTED_FRAMING, UNTRUSTED_DELIMITERS.format(excerpt_text), evidence_line, records_json)
 
 
 def build_verify_applied_prompt(projection: Mapping[str, Any], excerpt_text: str) -> str:
@@ -468,9 +653,10 @@ def run_verify(excerpt: BookExcerpt, projection: Mapping[str, Any], book_id: int
 
 def run_select(excerpt: BookExcerpt, projection: Mapping[str, Any], records: Sequence[Mapping[str, Any]],
                book_id: int, cache: Optional[VerdictCache] = None,
-               timeout: Optional[float] = None) -> Dict[str, Any]:
+               timeout: Optional[float] = None,
+               identification: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
     records_json = json.dumps(serialize_provider_records(records), ensure_ascii=False)
-    prompt = build_select_prompt(projection, excerpt.text, records_json)
+    prompt = build_select_prompt(projection, excerpt.text, records_json, identification=identification)
     return _run_ai(
         "audit-select", book_id, prompt, SELECT_SCHEMA, 2000,
         (excerpt_digest_prefix(excerpt), metadata_fingerprint(projection),
@@ -709,8 +895,11 @@ def apply_args(book_id: int, fields: Mapping[str, Any], library_root: str) -> Li
     if "identifiers" in fields:
         identifiers = fields["identifiers"]
         if isinstance(identifiers, dict):
-            pairs = ",".join("{}:{}".format(key, value) for key, value in identifiers.items())
+            # Only ISBN via the CLI (v1 contract); other types stay untouched.
+            isbns = [value for key, value in identifiers.items() if str(key).lower() == "isbn" and str(value).strip()]
+            pairs = ",".join("isbn:{}".format(value) for value in isbns)
         else:
             pairs = str(identifiers)
-        args.append("--field=identifiers:" + pairs)
+        if pairs:
+            args.append("--field=identifiers:" + pairs)
     return args

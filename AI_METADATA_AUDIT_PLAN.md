@@ -741,3 +741,140 @@ P6 — Rollout (this repo)
    verification before first run; first run audit_only.
 10. Documented non-goals stay non-goals: cover apply (v2), embedding (v2),
     auto-revert of P3 discrepancies (v2), persistent AI worker (v2).
+
+---
+
+# v2 — Orphan-book identification & cover enrichment (in progress)
+
+Status: design under review; implementation parallel. Supersedes the v1
+non-goals "cover apply" and the sparse-book gap (books with empty title/
+authors were never searchable by the v1 pipeline and were always skipped).
+
+## 17. Goal
+
+For books with **no or almost no metadata** (empty title/authors/ISBN — the
+"orphan" population), use AI to identify the actual work and enrich the
+record: text excerpt + vision model reading the embedded cover → title,
+authors, ISBN, publisher, series → provider fetch → full metadata apply +
+**actual cover download and application**. Vision model: `openai/gpt-5.6-luna`
+(verified on OpenRouter: image+text input, 1.05M context,
+$0.0000002/M prompt tokens).
+
+## 18. Pipeline changes
+
+### 18.1 Sparse detection (engine)
+A book is **orphan-sparse** when `core_fields_missing(projection)` includes
+`title` or `authors` (cannot be searched with normal title+author queries).
+V1 behavior: such books hit `_fetch` with empty queries → zero records →
+`skipped`. V2: sparse books enter the new **P0 identify** pass before VERIFY.
+
+### 18.2 P0 IDENTIFY (text + vision)
+1. Extract text excerpt (existing `extract_book_excerpt`).
+2. Extract embedded cover image (see §18.4); PDF page-1 render when pymupdf
+   present.
+3. **Text pass** — reuse the interactive `infer()` prompt shape but with
+   stronger instruction: "The library record is empty; identify the book
+   from content. Do not guess a title absent from the content." Output:
+   title, authors, isbn_10/13, publisher, published_year, series,
+   series_index, queries, confidence (schema: existing INFERENCE_SCHEMA).
+4. **Vision pass** — only when a cover image was extracted AND
+   `CWA_METADATA_AUDIT_VISION_MODEL` is set (default `openai/gpt-5.6-luna`):
+   prompt "Read this book cover image. State the title and author exactly as
+   printed. If the image is not a book cover, say so." → schema
+   `{title, author, is_cover: bool, confidence}`. The image is sent as a
+   data-URL part in the same zero-retention payload (see §18.3).
+5. **Merge** — text result is primary; vision result reinforces: if both
+   agree (normalized title equality) → confidence += 0.1 (cap 1.0) and the
+   vision title is recorded as corroborating evidence; if they disagree →
+   keep text, record the disagreement in the finding verdict. Queries built
+   from the merged title/authors/ISBN.
+6. Fallback: text pass fails (AI unavailable) → existing rule-based path,
+   action `skipped` with reason "orphan — could not identify".
+
+The identified record feeds the normal FETCH/SELECT pipeline: queries[0] from
+P0, providers searched, P2 picks the best candidate (its own prompt includes
+the P0 identification as context), then DECIDE/APPLY as today (masks,
+thresholds, review queue). A sparse book whose identification has low
+confidence but a provider candidate exists → review queue as usual.
+
+### 18.3 Vision support in the client (metadata_ai.py)
+`OpenRouterMetadataClient.complete()` gains `images: Sequence[bytes]`:
+- `_build_payload` renders the user message `content` as an array when
+  images are present: `[{type: "text", text: prompt}, {type: "image_url",
+  image_url: {url: "data:<mime>;base64,<...>"}}]`.
+- The privacy block (provider/data_collection/zdr/reasoning) is unchanged
+  and applies to vision calls identically — verified by unit test.
+- Images are bounded: ≤ 5MB raw, downscaled to ≤ 1024px long edge before
+  encoding (PIL; if unavailable, raw bytes capped at 5MB).
+- Cache key includes a sha256 of the image bytes (vision calls keyed by
+  image digest + pass + book fingerprint).
+
+### 18.4 Embedded cover extraction (new module `cps/ai_metadata_audit/cover.py`)
+- **EPUB/KEPUB**: OPF manifest `cover-image` item id → image bytes (reuse
+  `parse_epub_cover` logic; bound ≤ 10MB, formats jpg/png/webp/gif).
+- **PDF**: page 1 rendered to PNG via PyMuPDF (`fitz`) at ≤ 1024px long edge;
+  skipped cleanly when PyMuPDF is unavailable (pymupdf added to
+  requirements.txt; import guarded).
+- Extracted bytes are **not persisted**; used only for the vision call and
+  recorded as `cover_available: true` in the finding verdict (digest only).
+
+### 18.5 Cover apply (replaces the v1 no-op gate)
+- Setting `ai_metadata_audit_include_cover` default flips 0 → **1**; UI
+  control un-gated (v2 note removed).
+- During APPLY (any mode that may apply), when the chosen provider record
+  has a non-generic `cover` URL and the book currently lacks a cover:
+  `helper.save_cover_from_url(cover_url, book_path)` — advocate-protected
+  (SSRF block), size-capped (`cover_download_max_mb`), existing tested path.
+- The change-log write then includes `cover` so cover_enforcer finalizes
+  `has_cover`/enforcement (existing cascade, R1-25).
+- Failures (download error, SSRF block, oversized) are recorded in the
+  finding (`cover_action: applied|failed|skipped_no_url`) and never fail the
+  book's metadata apply.
+- Covers are only applied when the record's cover is a real provider URL —
+  the generic_cover placeholder is never applied.
+
+### 18.6 Privacy
+Cover images are book content and are sent only to the configured vision
+model with the same zero-retention/data-collection-deny routing as text.
+Images are never persisted (memory only), never logged; only a digest
+prefix is stored in the finding verdict.
+
+## 19. Settings & env
+
+| Setting | Default | Change |
+| --- | --- | --- |
+| `ai_metadata_audit_include_cover` | `1` (was 0) | Un-gated; controls cover apply AND the vision pass |
+| `CWA_METADATA_AUDIT_VISION_MODEL` | `openai/gpt-5.6-luna` | Vision model id; unset disables vision (text-only identify) |
+| `cover_download_max_mb` | existing | Size cap reused for cover fetch |
+
+Vision pass is skipped when no cover image is extractable (no cost), when
+the env is unset, or when the audit's AI switch is off. The text identify
+pass requires the standard AI switch.
+
+## 20. Backlog (v2)
+
+V0 — Client & extraction
+- [ ] `complete(images=...)` + `_build_payload` content-array rendering;
+      image digest in cache key; bounded encode (PIL downscale, ≤5MB).
+- [ ] `cps/ai_metadata_audit/cover.py`: `extract_embedded_cover(path) ->
+      Optional[bytes]` (EPUB OPF cover-image; PDF page-1 via guarded fitz).
+- [ ] requirements.txt: `PyMuPDF` (guarded import).
+
+V1 — Engine & task
+- [ ] Sparse detection (`_is_orphan_sparse(projection)`); P0 identify pass
+      (text `infer`-shape prompt + vision merge); IDENTIFY_SCHEMA +
+      VISION_SCHEMA; queries from merged result.
+- [ ] Task: sparse books route through identify before fetch; cover apply
+      in `_apply` when `include_cover` + record cover URL + book lacks cover;
+      change-log includes cover; cover outcome recorded in finding.
+- [ ] Settings: include_cover default 1; cwa_db/cwa_functions typed lists
+      unchanged (already boolean); UI un-gate + label.
+
+V2 — Tests & rollout
+- [ ] Unit: vision payload shape (content array + privacy block + image
+      digest cache key); cover extraction (EPUB fixture with cover; PDF
+      fixture page render skip when fitz absent); merge logic (agree →
+      boost, disagree → keep text); sparse routing; cover apply gating.
+- [ ] Smoke: orphan book (empty metadata EPUB with cover) → identified →
+      metadata + cover applied; verify cover file + enforcer cascade.
+- [ ] Deploy; real-library orphan scan (audit_only first), then enable.

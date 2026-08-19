@@ -42,15 +42,20 @@ from cps.ai_metadata_audit import (
     decide,
     excerpt_digest_prefix,
     generic_cover,
+    is_orphan_sparse,
+    merge_identifications,
     metadata_fingerprint,
     rule_based_audit,
+    run_identify_text,
+    run_identify_vision,
     run_select,
     run_verify,
     run_verify_applied,
     serialize_provider_records,
     validate_field_updates,
 )
-from cps.metadata_ai import MetadataAIUnavailable, extract_book_excerpt
+from cps.ai_metadata_audit.cover import extract_embedded_cover
+from cps.metadata_ai import MetadataAIUnavailable, OpenRouterCallError, extract_book_excerpt
 from cps.metadata_search_service import MetadataSearchService
 from cps.services.worker import (
     STAT_CANCELLED,
@@ -355,6 +360,7 @@ class TaskAIMetadataAudit(CalibreTask):
         rate_limit = self._float_setting("ai_metadata_audit_rate_limit_seconds", 2.0)
         verify_applied = bool(int(settings.get("ai_metadata_audit_verify_applied", 1) or 1))
         verify_complete = bool(int(settings.get("ai_metadata_audit_verify_complete_books", 1) or 1))
+        include_cover = bool(int(settings.get("ai_metadata_audit_include_cover", 1) or 1))
         apply_threshold = self._float_setting("ai_metadata_audit_auto_apply_confidence", 0.90)
         review_threshold = self._float_setting("ai_metadata_audit_review_confidence", 0.70)
         review_threshold = min(review_threshold, apply_threshold)
@@ -386,7 +392,7 @@ class TaskAIMetadataAudit(CalibreTask):
                     book, mode, ai_available, verify_complete, verify_applied,
                     apply_threshold, review_threshold, masks, ai_timeout,
                     cache, search_service, provider_calls, locale, static_cover,
-                    library_root, cwa,
+                    library_root, cwa, include_cover=include_cover,
                 )
             except Exception as exc:
                 self.log.error("Error processing book %s '%s': %s", book.id, getattr(book, "title", "?"), exc)
@@ -475,7 +481,7 @@ class TaskAIMetadataAudit(CalibreTask):
     def _process_book(self, book, mode, ai_available, verify_complete, verify_applied,
                       apply_threshold, review_threshold, masks, ai_timeout,
                       cache, search_service, provider_calls, locale, static_cover,
-                      library_root, cwa):
+                      library_root, cwa, include_cover=True):
         self.calibre_db.session.refresh(book)
         projection = current_metadata_projection(book)
         fingerprint = metadata_fingerprint(projection)
@@ -483,9 +489,44 @@ class TaskAIMetadataAudit(CalibreTask):
         title = str(book.title or "")[:500]
         author_str = ", ".join(str(author.name) for author in getattr(book, "authors", None) or [])[:500]
 
+        book_file = self._book_file_path(book, library_root)
         excerpt = self._excerpt_for_book(book, library_root)
         digest_prefix = excerpt_digest_prefix(excerpt) if excerpt else ""
         missing_core = core_fields_missing(projection)
+
+        # Orphan-sparse books (no title or no authors) cannot be searched
+        # normally: identify the actual book from content first (text + vision
+        # on the embedded cover), then run the normal fetch/select pipeline.
+        identification = None
+        identified_projection = projection
+        if is_orphan_sparse(projection) and ai_available and excerpt is not None:
+            cover_bytes = None
+            if include_cover and book_file is not None:
+                try:
+                    cover_bytes = extract_embedded_cover(book_file)
+                except Exception as exc:
+                    self.log.debug("Cover extraction failed for book %s: %s", book_id, exc)
+            identification = self._identify(excerpt, cover_bytes, projection, book_id,
+                                            ai_timeout, cache, include_cover)
+            if identification is None:
+                self._record_outcome(
+                    cwa, book_id, title, author_str, digest_prefix, projection, fingerprint,
+                    [], [], [], 0, "", Decision("skipped", {}, "orphan — could not identify"),
+                    {}, None, extra_verdict={"identification": "failed"},
+                )
+                return
+            identified_projection = dict(projection)
+            if identification.get("title"):
+                identified_projection["title"] = identification["title"]
+            if identification.get("authors"):
+                identified_projection["authors"] = identification["authors"]
+            if identification.get("identifiers"):
+                identified_projection["identifiers"] = {
+                    **(identified_projection.get("identifiers") or {}),
+                    **identification["identifiers"],
+                }
+            title = str(identified_projection["title"])[:500]
+            author_str = ", ".join(str(author) for author in identified_projection["authors"])[:500]
 
         issues, queries, _detected = self._verify(
             excerpt, projection, book_id, ai_available, verify_complete,
@@ -503,10 +544,13 @@ class TaskAIMetadataAudit(CalibreTask):
         self.issues_found += len(issues) if issues else len(missing_core)
 
         records = []
-        if ai_available and (issues or missing_core):
+        fetch_queries = queries
+        if identification and identification.get("queries"):
+            fetch_queries = identification["queries"]
+        if ai_available and (issues or missing_core or identification):
             try:
-                records = self._fetch(queries, issues, search_service, provider_calls,
-                                      locale, static_cover, projection, book_id)
+                records = self._fetch(fetch_queries, issues, search_service, provider_calls,
+                                      locale, static_cover, identified_projection, book_id)
             except Exception as exc:
                 self.log.warning("Provider fetch failed for book %s: %s", book_id, exc)
                 records = []
@@ -514,14 +558,15 @@ class TaskAIMetadataAudit(CalibreTask):
         if not records:
             self._record_outcome(
                 cwa, book_id, title, author_str, digest_prefix, projection, fingerprint,
-                issues, queries, [], 0, "", Decision("skipped", {}, "no provider results"),
-                {}, None,
+                issues, fetch_queries, [], 0, "",
+                Decision("skipped", {}, "no provider results"),
+                {}, None, extra_verdict={"identification": identification},
             )
             return
 
         try:
-            selection = self._select(excerpt, projection, records, book_id, ai_available,
-                                     ai_timeout, cache)
+            selection = self._select(excerpt, identified_projection, records, book_id, ai_available,
+                                     ai_timeout, cache, identification=identification)
         except Exception as exc:
             self.log.warning("Selection failed for book %s: %s", book_id, exc)
             selection = self._deterministic_selection(records)
@@ -544,6 +589,11 @@ class TaskAIMetadataAudit(CalibreTask):
             mode, masks, projection, review_threshold, apply_threshold, has_pending,
         )
 
+        # Sparse-books guard: a hallucinated identification must not auto-apply.
+        # Auto-apply requires the chosen record to match the identified identity.
+        if identification is not None and decision.action == "applied" and not self._identification_matches(identification, chosen):
+            decision = Decision("queued", {}, "identification does not match chosen record")
+
         review_queue_id = None
         if decision.action == "queued":
             candidates_preview = serialize_provider_records(records, max_records=3)
@@ -557,10 +607,13 @@ class TaskAIMetadataAudit(CalibreTask):
                 review_queue_id = self._latest_review_item_id(book_id)
 
         applied = {}
+        cover_outcome = "skipped"
         if decision.action == "applied":
             applied, success = self._apply(book_id, decision.fields_to_apply, library_root, cwa)
             if success and applied:
                 self.auto_applied += 1
+                if include_cover and not getattr(book, "has_cover", 0):
+                    cover_outcome = self._apply_cover(book_id, book, chosen, library_root)
                 if verify_applied and excerpt is not None and ai_available:
                     try:
                         proposed = dict(projection)
@@ -582,17 +635,27 @@ class TaskAIMetadataAudit(CalibreTask):
                     except Exception as exc:
                         self.log.warning("Post-apply verification failed for book %s: %s", book_id, exc)
 
+        # Metadata-complete book missing only its cover: apply the cover when the
+        # record is trusted (overall confidence at or above the apply threshold).
+        if decision.action == "no_change" and include_cover and not getattr(book, "has_cover", 0) and overall >= apply_threshold:
+            cover_outcome = self._apply_cover(book_id, book, chosen, library_root)
+
         before_after = {
             field: {"before": _json_value(projection.get(field)), "after": _json_value(value)}
             for field, value in applied.items()
         }
+        outcome_action = decision.action
+        if decision.action == "applied" and not applied:
+            outcome_action = "error"  # decision said apply, calibredb failed
         self._record_outcome(
             cwa, book_id, title, author_str, digest_prefix, projection, fingerprint,
-            issues, queries, records, overall, chosen.get("source", {}).get("id", "") if isinstance(chosen.get("source"), dict) else "",
-            decision, before_after, review_queue_id,
+            issues, fetch_queries, records, overall, chosen.get("source", {}).get("id", "") if isinstance(chosen.get("source"), dict) else "",
+            Decision(outcome_action, decision.fields_to_apply, decision.queue_reason or "apply failed"),
+            before_after, review_queue_id,
+            extra_verdict={"identification": identification, "cover": cover_outcome},
         )
 
-    def _excerpt_for_book(self, book, library_root):
+    def _book_file_path(self, book, library_root):
         preferred = {"EPUB": 0, "KEPUB": 1, "PDF": 2}
         candidates = sorted(
             (data for data in getattr(book, "data", None) or []
@@ -609,10 +672,108 @@ class TaskAIMetadataAudit(CalibreTask):
             return None
         if not candidate.is_file():
             return None
+        return candidate
+
+    def _excerpt_for_book(self, book, library_root):
+        candidate = self._book_file_path(book, library_root)
+        if candidate is None:
+            return None
         try:
             return extract_book_excerpt(candidate)
         except Exception:
             return None
+
+    def _identify(self, excerpt, cover_bytes, projection, book_id, ai_timeout,
+                  cache, include_cover):
+        """Identify an orphan-sparse book: text pass + optional vision pass."""
+        text_result = None
+        try:
+            text_result = run_identify_text(excerpt, projection, book_id, cache, ai_timeout)
+            self._ai_calls += 1
+            self._consecutive_ai_errors = 0
+        except OpenRouterCallError as exc:
+            self._ai_unavailable = True
+            if exc.status_code is not None:
+                self._consecutive_ai_errors += 1
+            self.log.warning("AI identify unavailable for book %s: %s", book_id, exc)
+            return None
+        except MetadataAIUnavailable as exc:
+            self._ai_unavailable = True
+            self._consecutive_ai_errors += 1
+            self.log.warning("AI identify unavailable for book %s: %s", book_id, exc)
+            return None
+        if not text_result.get("title") and not text_result.get("queries"):
+            return {"title": None, "authors": [], "queries": [], "identifiers": {},
+                    "confidence": 0.0, "vision_agrees": False, "vision_note": "text pass could not identify"}
+        vision_result = None
+        if include_cover and cover_bytes and os.getenv("CWA_METADATA_AUDIT_VISION_MODEL", "").strip():
+            try:
+                vision_result = run_identify_vision(cover_bytes, book_id, cache, ai_timeout)
+                self._ai_calls += 1
+                self._consecutive_ai_errors = 0
+            except MetadataAIUnavailable as exc:
+                # Optional pass: vision failures never abort the run.
+                self._ai_unavailable = True
+                self.log.warning("Vision identify unavailable for book %s: %s", book_id, exc)
+        return merge_identifications(text_result, vision_result)
+
+    def _apply_cover(self, book_id, book, chosen_record, library_root):
+        """Download and apply the chosen record's cover (advocate-protected)."""
+        cover_url = str(chosen_record.get("cover") or "")
+        if not cover_url or cover_url == generic_cover() or "generic_cover" in cover_url:
+            return "skipped_no_url"
+        try:
+            from cps import helper
+            ok, message = helper.save_cover_from_url(cover_url, book.path)
+            if ok:
+                self._write_change_log(book_id, {"cover": "cover.jpg"})
+                self._mark_has_cover(book_id)
+                self.log.info("Cover applied to book %s", book_id)
+                return "applied"
+            self.log.warning("Cover download failed for book %s: %s", book_id, message)
+            return "failed:{}".format(str(message)[:80])
+        except Exception as exc:
+            self.log.warning("Cover apply error for book %s: %s", book_id, exc)
+            return "failed:{}".format(str(exc)[:80])
+
+    def _mark_has_cover(self, book_id):
+        """Set books.has_cover=1 so the UI serves the applied cover.
+
+        The cover_enforcer cascade embeds the file but never touches the books
+        table; only the web edit flow sets has_cover. Use a dedicated sqlite
+        connection (precedent: _create_backup).
+        """
+        try:
+            library_root = Path(config.get_book_path()).resolve(strict=True)
+            connection = sqlite3.connect(str(library_root / "metadata.db"), timeout=30)
+            try:
+                connection.execute("UPDATE books SET has_cover=1 WHERE id=?", (int(book_id),))
+                connection.commit()
+            finally:
+                connection.close()
+        except Exception as exc:
+            self.log.warning("Could not set has_cover for book %s: %s", book_id, exc)
+
+    def _identification_matches(self, identification, chosen_record):
+        """Guard against hallucinated identifications: the chosen provider
+        record must match the identified identity (title or ISBN)."""
+        import re as _re
+        identified_title = str(identification.get("title") or "").strip()
+        record_title = str(chosen_record.get("title") or "")
+        norm = lambda value: _re.sub(r"\s+", " ", str(value or "")).strip().casefold()
+        if identified_title:
+            norm_id = norm(identified_title)
+            norm_record = norm(record_title)
+            if norm_id and norm_record and (norm_id == norm_record or norm_id in norm_record or norm_record in norm_id):
+                return True
+        identified_isbn = (identification.get("identifiers") or {}).get("isbn")
+        if identified_isbn:
+            clean = lambda value: _re.sub(r"[^0-9Xx]", "", str(value or "")).upper()
+            target = clean(identified_isbn)
+            for value in (chosen_record.get("identifiers") or {}).values():
+                if target and target == clean(value):
+                    return True
+        return False
 
     def _verify(self, excerpt, projection, book_id, ai_available, verify_complete,
                 missing_core, ai_timeout, cache):
@@ -627,6 +788,12 @@ class TaskAIMetadataAudit(CalibreTask):
             queries = [str(q)[:300] for q in result.get("search_queries") or [] if str(q).strip()][:3]
             detected = result.get("detected_identifiers") or {}
             return issues, queries, detected
+        except OpenRouterCallError as exc:
+            self._ai_unavailable = True
+            if exc.status_code is not None:
+                self._consecutive_ai_errors += 1
+            self.log.warning("AI verify unavailable for book %s: %s", book_id, exc)
+            return rule_based_audit(projection), [], {"isbn": [], "asin": []}
         except MetadataAIUnavailable as exc:
             self._ai_unavailable = True
             self._consecutive_ai_errors += 1
@@ -657,14 +824,22 @@ class TaskAIMetadataAudit(CalibreTask):
         )
         return ranked
 
-    def _select(self, excerpt, projection, records, book_id, ai_available, ai_timeout, cache):
+    def _select(self, excerpt, projection, records, book_id, ai_available, ai_timeout, cache,
+                identification=None):
         if not ai_available:
             return self._deterministic_selection(records)
         try:
-            result = run_select(excerpt, projection, records, book_id, cache, ai_timeout)
+            result = run_select(excerpt, projection, records, book_id, cache, ai_timeout,
+                                identification=identification)
             self._ai_calls += 1
             self._consecutive_ai_errors = 0
             return result
+        except OpenRouterCallError as exc:
+            self._ai_unavailable = True
+            if exc.status_code is not None:
+                self._consecutive_ai_errors += 1
+            self.log.warning("AI select unavailable for book %s: %s", book_id, exc)
+            return self._deterministic_selection(records)
         except MetadataAIUnavailable as exc:
             self._ai_unavailable = True
             self._consecutive_ai_errors += 1
@@ -713,7 +888,10 @@ class TaskAIMetadataAudit(CalibreTask):
                 self.log.warning("calibredb locked for book %s (attempt %s), retrying", book_id, attempt)
                 time.sleep(attempt)
                 continue
-            self.log.error("calibredb set_metadata failed for book %s: %s", book_id, (result.stderr or "")[:300])
+            self.log.error(
+                "calibredb set_metadata failed for book %s (rc=%s): %s | args=%s",
+                book_id, result.returncode, (result.stderr or "")[-4000:], args,
+            )
             self.errors += 1
             self._consecutive_apply_errors += 1
             if self._consecutive_apply_errors >= MAX_CONSECUTIVE_APPLY_ERRORS:
@@ -776,7 +954,7 @@ class TaskAIMetadataAudit(CalibreTask):
 
     def _record_outcome(self, cwa, book_id, title, author_str, digest_prefix, projection,
                         fingerprint, issues, queries, records, overall, provider_id,
-                        decision, before_after, review_queue_id):
+                        decision, before_after, review_queue_id, extra_verdict=None):
         action = decision.action
         if not before_after:
             before_after = {}
@@ -791,6 +969,10 @@ class TaskAIMetadataAudit(CalibreTask):
             "queries": queries,
             "reason": decision.queue_reason[:300],
         }
+        if extra_verdict:
+            for key, value in extra_verdict.items():
+                if value is not None:
+                    verdict[key] = value
         cwa.audit_add_finding(
             self.run_id, book_id, title, author_str, severity, digest_prefix,
             json.dumps(verdict, ensure_ascii=False), len(records), provider_id,
