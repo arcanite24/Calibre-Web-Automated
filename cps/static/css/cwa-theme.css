@@ -874,6 +874,24 @@ input.datepicker:focus { color: var(--cwa-ink); }
 }
 .tooltip.top .tooltip-arrow { border-top-color: var(--cwa-border-strong); }
 .tooltip.bottom .tooltip-arrow { border-bottom-color: var(--cwa-border-strong); }
+/* Legacy style.css ships `.tooltip.bottom .tooltip-inner { background: #fff;
+   color: #ddd }` (specificity 0,3,0) which outranks the theme rule (0,1,0) and
+   rendered white-on-light. Restate for every placement at equal specificity so
+   the dark-theme tooltip wins. */
+.tooltip.top .tooltip-inner,
+.tooltip.bottom .tooltip-inner,
+.tooltip.left .tooltip-inner,
+.tooltip.right .tooltip-inner {
+  background: var(--cwa-bg-elevated);
+  color: var(--cwa-ink);
+  border: 1px solid var(--cwa-border-strong);
+  box-shadow: var(--cwa-shadow-md);
+  font-family: var(--cwa-font-ui);
+  font-size: var(--cwa-text-xs);
+  font-weight: 500;
+  margin-top: 0 !important;
+  white-space: normal;
+}
 
 /* bulk action bar on book table */
 .bulk-action-bar {
