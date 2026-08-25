@@ -5,8 +5,8 @@
   <h2>{{title}}</h2>
   <p><a class="btn btn-default" href="{{ url_for('ai_metadata_audit.overview') }}">{{_('Back to AI Metadata Audit')}}</a></p>
   <div>
-    <h3 style="color: whitesmoke;">{{_('Run')}} #{{run.id}} — {{run.status}}</h3>
-    <p style="font-size: small; color: whitesmoke;">
+    <h3 style="color: var(--cwa-ink);">{{_('Run')}} #{{run.id}} — {{run.status}}</h3>
+    <p style="font-size: small; color: var(--cwa-ink);">
       {{_('Started')}}: {{run.started_at_utc or ''}} ·
       {{_('Trigger')}}: {{run.trigger_type}} ·
       {{_('Mode')}}: {{run.mode}} ·
@@ -17,7 +17,7 @@
       {{_('Queued')}}: {{run.queued_review}} ·
       {{_('Errors')}}: {{run.errors}} ·
       {{_('AI calls')}}: {{run.ai_calls}}
-      {% if run.error_message %}<br><span style="color: #f8be03;">{{run.error_message}}</span>{% endif %}
+      {% if run.error_message %}<br><span style="color: var(--cwa-accent);">{{run.error_message}}</span>{% endif %}
     </p>
 
     {% if findings %}

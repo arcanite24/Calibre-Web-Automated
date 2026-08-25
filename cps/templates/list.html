@@ -21,9 +21,9 @@ See CONTRIBUTORS for full list of authors. -->
       {% if charlist|length %}
         {% if charlist|length > 9 %}
           <!-- Use a dropdown when there are many characters -->
-          <div class="character-dropdown" style="display:inline-block; margin-left: .5rem;">
+          <div class="character-dropdown">
             <label for="char-dropdown" class="sr-only">{{ _('Filter by initial') }}</label>
-            <select id="char-dropdown" class="form-control" style="display:inline-block; width:auto;">
+            <select id="char-dropdown" class="form-control character-select">
               <option value="" selected disabled>{{ _('Filter by initial') }}</option>
               {% for char in charlist %}
                 <option value="{{char[0]}}">{{char[0]}}</option>
@@ -45,7 +45,7 @@ See CONTRIBUTORS for full list of authors. -->
     </div>
   <div class="container" id="{{_(title)}}">
     {% if title == "Downloads" %}
-      <h1 style="padding-top: 1rem; padding-bottom: 2rem;">Users Downloaded Books:</h1>
+      <h1 class="list-page-title">Users Downloaded Books:</h1>
     {% endif %}
     <div id="{{_(title)}}_list" class="col-xs-12 col-sm-6 list-container">
     {% for entry in entries %}
@@ -56,7 +56,7 @@ See CONTRIBUTORS for full list of authors. -->
       <div class="row" id="{{_(title)}}_row" {% if entry[0].sort %}data-name="{{entry[0].name}}"{% endif %} data-id="{% if entry[0].sort %}{{entry[0].sort}}{% else %}{% if entry[0].format %}{{entry[0].format}}{% else %}{% if entry[0].rating %}{{entry[0].rating}}{% else %}{{entry[0].name}}{% endif %}{% endif %}{% endif %}">
         <div class="col-xs-2 col-sm-2 col-md-1" align="left"><span class="badge">{{entry[1]}}</span></div>
         <div class="col-xs-10 col-sm-10 col-md-11">
-          <a style="width: -webkit-fill-available; display: block;" id="list_{{loop.index0}}" href="{% if entry.format %}{{url_for('web.books_list', data=data, sort_param='stored', book_id=entry.format )}}{% else %}{{url_for('web.books_list', data=data, sort_param='stored', book_id=entry[0].id )}}{% endif %}">
+          <a class="list-entry-link" id="list_{{loop.index0}}" href="{% if entry.format %}{{url_for('web.books_list', data=data, sort_param='stored', book_id=entry.format )}}{% else %}{{url_for('web.books_list', data=data, sort_param='stored', book_id=entry[0].id )}}{% endif %}">
           {% if entry.name %}
           <div class="rating">
           {% for number in range(entry.name|int) %}

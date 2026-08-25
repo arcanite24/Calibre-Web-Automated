@@ -8,16 +8,16 @@
         align-items: center;
         margin-bottom: 30px;
         flex-wrap: wrap;
-        background: #2a3441;
-        border: 1px solid #3a4451;
+        background: var(--cwa-bg-elevated);
+        border: 1px solid var(--cwa-border-strong);
         border-radius: 8px;
         padding: 15px 20px;
     }
     
     .time-period-select {
         background: #1a2332;
-        color: #ddd;
-        border: 1px solid #3a4451;
+        color: var(--cwa-ink-2);
+        border: 1px solid var(--cwa-border-strong);
         border-radius: 6px;
         padding: 8px 15px;
         font-size: 0.95em;
@@ -32,8 +32,8 @@
     
     #library-custom-date-range input[type="date"] {
         background: #1a2332;
-        color: #ddd;
-        border: 1px solid #3a4451;
+        color: var(--cwa-ink-2);
+        border: 1px solid var(--cwa-border-strong);
         border-radius: 6px;
         padding: 8px 12px;
         font-size: 0.95em;
@@ -45,13 +45,13 @@
     }
     
     #library-custom-date-range span {
-        color: #999;
+        color: var(--cwa-ink-3);
         font-size: 0.9em;
     }
 
-    .demo-toggle {
-        background: linear-gradient(135deg, #ff9800 0%, #ff6f00 100%);
-        color: white;
+        .demo-toggle {
+        background: var(--cwa-accent);
+        color: var(--cwa-accent-ink);
         border: none;
         padding: 15px 40px;
         border-radius: 6px;
@@ -59,23 +59,23 @@
         font-weight: 600;
         cursor: pointer;
         transition: all 0.3s ease;
-        box-shadow: 0 4px 15px rgba(255, 152, 0, 0.3);
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.35);
     }
     
     .demo-toggle:hover {
         transform: translateY(-2px);
-        box-shadow: 0 6px 20px rgba(255, 152, 0, 0.5);
-        background: linear-gradient(135deg, #ffa726 0%, #ff8a00 100%);
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+        background: var(--cwa-accent-hover);
     }
     
     .demo-toggle.active {
-        background: linear-gradient(135deg, #4caf50 0%, #388e3c 100%);
+        background: var(--cwa-success);
     }
     
     .demo-badge {
         display: inline-block;
-        background: linear-gradient(135deg, #4caf50 0%, #388e3c 100%);
-        color: white;
+        background: var(--cwa-success);
+        color: var(--cwa-ink-inverse);
         padding: 5px 15px;
         border-radius: 4px;
         font-size: 0.85em;
@@ -139,7 +139,7 @@
         background: linear-gradient(135deg, #2a3441 0%, #1a2332 100%);
         border-radius: 12px;
         padding: 25px;
-        border: 1px solid #3a4451;
+        border: 1px solid var(--cwa-border-strong);
         text-align: center;
         transition: transform 0.3s ease, box-shadow 0.3s ease;
     }
@@ -163,7 +163,7 @@
     
     .library-stat-label {
         font-size: 1.1em;
-        color: #bbb;
+        color: var(--cwa-ink-2);
         text-transform: uppercase;
         letter-spacing: 1px;
     }
@@ -193,17 +193,17 @@
     }
     
     .fixed-book-item {
-        background: #1a2332;
-        border-radius: 8px;
+        background: var(--cwa-bg-raised);
+        border: 1px solid var(--cwa-border);
+        border-radius: var(--cwa-r-sm);
         padding: 15px;
         margin-bottom: 12px;
-        border-left: 3px solid #ff9800;
-        transition: transform 0.2s, box-shadow 0.2s;
+        transition: transform var(--cwa-dur) var(--cwa-ease), box-shadow var(--cwa-dur) var(--cwa-ease);
     }
     
     .fixed-book-item:hover {
-        transform: translateX(5px);
-        box-shadow: 0 4px 15px rgba(255, 152, 0, 0.2);
+        transform: translateY(-2px);
+        box-shadow: var(--cwa-shadow-md);
     }
     
     .fixed-book-header {
@@ -215,13 +215,13 @@
     
     .fixed-book-name {
         font-weight: 600;
-        color: #ddd;
+        color: var(--cwa-ink-2);
         font-size: 1.05em;
     }
     
     .fixed-book-badge {
-        background: linear-gradient(135deg, #ff9800 0%, #ff6f00 100%);
-        color: white;
+        background: var(--cwa-accent);
+        color: var(--cwa-accent-ink);
         padding: 4px 12px;
         border-radius: 12px;
         font-size: 0.85em;
@@ -235,13 +235,13 @@
     }
     
     .fixed-book-meta {
-        color: #999;
+        color: var(--cwa-ink-3);
         font-size: 0.9em;
     }
 </style>
 
 <div class="stats-hero">
-    <h1>📚 Library Statistics</h1>
+    <h1>Library Statistics</h1>
     <p>Comprehensive insights into your Calibre library collection</p>
 </div>
 
@@ -268,7 +268,7 @@
         🔄 Reset
     </button>
     
-    <button onclick="exportLibraryCSV()" class="demo-toggle" style="margin-left: 10px; background: linear-gradient(135deg, #4caf50 0%, #388e3c 100%); box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);">
+    <button onclick="exportLibraryCSV()" class="demo-toggle" style="margin-left: 10px; background: var(--cwa-success); box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);">
         📥 Export CSV
     </button>
     
@@ -291,7 +291,7 @@
         <div class="library-stat-label">Added Books</div>
         {% if books_added_stats.total == cwa_stats.total_books %}
         <div class="library-stat-value" id="books-added">N/A</div>
-        <small style="color: #999; margin-top: 10px; display: block;">All time view</small>
+        <small style="color: var(--cwa-ink-3); margin-top: 10px; display: block;">All time view</small>
         {% else %}
         <div class="library-stat-value" id="books-added">{{ books_added_stats.total }}</div>
         <div class="trend-indicator {{ 'trend-up' if books_added_stats.trend > 0 else 'trend-down' if books_added_stats.trend < 0 else 'trend-neutral' }}" id="books-added-trend">
@@ -394,7 +394,7 @@
                     </div>
                     {% endfor %}
                 {% else %}
-                    <p style="text-align: center; color: #999; padding: 20px;">No EPUB fixes recorded</p>
+                    <p style="text-align: center; color: var(--cwa-ink-3); padding: 20px;">No EPUB fixes recorded</p>
                 {% endif %}
             </div>
         </div>

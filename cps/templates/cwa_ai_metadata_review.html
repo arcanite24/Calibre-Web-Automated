@@ -5,7 +5,7 @@
   <h2>{{title}}</h2>
   <p><a class="btn btn-default" href="{{ url_for('ai_metadata_audit.overview') }}">{{_('Back to AI Metadata Audit')}}</a></p>
   <div>
-    <h3 style="color: whitesmoke;">{{_('Pending review items')}} ({{total}})</h3>
+    <h3 style="color: var(--cwa-ink);">{{_('Pending review items')}} ({{total}})</h3>
 
     {% if items %}
     {% for item in items %}
@@ -13,25 +13,25 @@
       <div style="display: flex; justify-content: space-between; align-items: center;">
         <h4 style="margin: 0;">
           <a href="{{ url_for('web.show_book', book_id=item.book_id) }}">{{item.book_title[:100]}}</a>
-          <small style="color: whitesmoke;">{{item.book_authors[:80]}}</small>
+          <small style="color: var(--cwa-ink);">{{item.book_authors[:80]}}</small>
         </h4>
         <span class="label label-warning">{{'%0.2f' | format(item.confidence)}}</span>
       </div>
-      <p style="font-size: small; color: whitesmoke; margin-top: 8px;">{{item.ai_summary}}</p>
+      <p style="font-size: small; color: var(--cwa-ink); margin-top: 8px;">{{item.ai_summary}}</p>
       <div style="font-size: small;">
         <b>{{_('Best candidate')}}:</b>
         {% if item.candidates_json %}
           {% set candidate = item.candidates_json[0] if item.candidates_json else {} %}
-          <span style="color: whitesmoke;">{{candidate.get('title', '')[:80]}} — {{(candidate.get('authors') or [])[:2] | join(', ')}}</span>
+          <span style="color: var(--cwa-ink);">{{candidate.get('title', '')[:80]}} — {{(candidate.get('authors') or [])[:2] | join(', ')}}</span>
         {% else %}
-          <span style="color: whitesmoke;">—</span>
+          <span style="color: var(--cwa-ink);">—</span>
         {% endif %}
       </div>
       <div style="margin-top: 10px;">
         <button class="btn btn-success btn-sm review-btn" data-action="accept">{{_('Accept')}}</button>
         <button class="btn btn-danger btn-sm review-btn" data-action="reject">{{_('Reject')}}</button>
         <button class="btn btn-default btn-sm review-btn" data-action="skip">{{_('Skip')}}</button>
-        <span class="review-error" style="color: #f8be03; margin-left: 8px; display: none;"></span>
+        <span class="review-error" style="color: var(--cwa-accent); margin-left: 8px; display: none;"></span>
       </div>
     </div>
     {% endfor %}

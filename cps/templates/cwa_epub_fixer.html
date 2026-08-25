@@ -19,20 +19,20 @@
               and the run will terminate ASAP. This tool is based on the <a href="https://kindle-epub-fix.netlify.app/" class="external" target="_blank">Amazon Kindle EPUB Fix</a> tool by <a href="https://github.com/innocenat/kindle-epub-fix" class="external" target="_blank">innocenat</a>
             </p>
             <div style="margin-bottom: 10px; max-width: max(50vw, 600px); width: -webkit-fill-available;">
-              <label for="epub_fixer_book_search" style="color: #bbbbbb; display: block; margin-bottom: 4px;">{{ _('Run on a single book') }}</label>
+              <label for="epub_fixer_book_search" style="color: var(--cwa-ink-2)bbb; display: block; margin-bottom: 4px;">{{ _('Run on a single book') }}</label>
               <div style="display: flex; gap: 6px;">
-                <input type="text" id="epub_fixer_book_search" placeholder="{{ _('Search by title/author') }}" style="flex: 1; padding: 6px 8px; border: 1px solid transparent; border-radius: 4px; background-color: #151e2680; color: #fff;">
+                <input type="text" id="epub_fixer_book_search" placeholder="{{ _('Search by title/author') }}" style="flex: 1; padding: 6px 8px; border: 1px solid transparent; border-radius: 4px; background-color: var(--cwa-bg-sunken)80; color: var(--cwa-ink);">
                 <button class="btn btn-default" type="button" onclick="searchEpubFixerBooks()" style="padding: 6px 10px;">{{ _('Search') }}</button>
               </div>
-              <div id="epub_fixer_search_results" style="margin-top: 6px; max-height: 160px; overflow-y: auto; background: #0f151b; border-radius: 4px; display: none;"></div>
+              <div id="epub_fixer_search_results" style="margin-top: 6px; max-height: 160px; overflow-y: auto; background: var(--cwa-bg-sunken); border-radius: 4px; display: none;"></div>
               <input type="hidden" id="epub_fixer_selected_book_id" value="">
               <button class="btn btn-default" type="button" onclick="runEpubFixerForSelectedBook()" style="margin-top: 6px; width: 100%;">{{ _('Run on selected book') }}</button>
             </div>
           </div>
           <div style="display: flex; flex-direction: column; align-content: flex-start; justify-content: flex-end;">
             <div>
-              <a class="btn btn-default" href="{{ url_for('epub_fixer.show_epub_fixer_logs') }}" style="background-color: #334148; vertical-align: top; float: right; margin-left: 10px;">{{_('Run Archive')}}</a>
-              <a class="btn btn-default" href="{{ url_for('epub_fixer.download_current_log', log_filename='epub-fixer.log') }}" style="background-color: #334148; vertical-align: top; float: right;">{{_('Download Log')}}</a>
+              <a class="btn btn-default" href="{{ url_for('epub_fixer.show_epub_fixer_logs') }}" style="background-color: var(--cwa-bg-elevated); vertical-align: top; float: right; margin-left: 10px;">{{_('Run Archive')}}</a>
+              <a class="btn btn-default" href="{{ url_for('epub_fixer.download_current_log', log_filename='epub-fixer.log') }}" style="background-color: var(--cwa-bg-elevated); vertical-align: top; float: right;">{{_('Download Log')}}</a>
             </div>
             <h3>Bulk Proccessing</h3>
             <div style="display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 2rem; margin-bottom: 1rem;">
@@ -48,7 +48,7 @@
           </div>
         </div>
       <div class="progress-container" style="margin: 20px 0;">
-        <div id="progress-bar" style="width: 0%; height: 25px; background-color: green; text-align: center; color: white;"></div>
+        <div id="progress-bar" style="width: 0%; height: 25px; background-color: var(--cwa-accent); text-align: center; color: var(--cwa-accent-ink);"></div>
       </div>
       <div class="row">
         <div class="logging_window" style="padding-left: 15px;
@@ -58,7 +58,7 @@
                                           padding-bottom: 1px;
                                           max-height: calc(100vh - 40rem);
                                           overflow-y: scroll;">
-          <p id="innerStatus" style="color: whitesmoke; font-size: small;">No current or previous run to display. Press the Start button above to initiate a run.</p>
+          <p id="innerStatus" style="color: var(--cwa-ink); font-size: small;">No current or previous run to display. Press the Start button above to initiate a run.</p>
         </div>
       </div>
     </div>
@@ -129,7 +129,7 @@
     container.innerHTML = '';
     if (!rows || !rows.length) {
       container.style.display = 'block';
-      container.innerHTML = '<div style="padding: 8px; color: #bbb;">{{ _("No matches found") }}</div>';
+      container.innerHTML = '<div style="padding: 8px; color: var(--cwa-ink-2);">{{ _("No matches found") }}</div>';
       return;
     }
 

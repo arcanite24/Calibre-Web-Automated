@@ -18,7 +18,7 @@
         padding: 15px 30px;
         font-size: 1.1em;
         font-weight: 600;
-        color: #aaa;
+        color: var(--cwa-ink-2);
         cursor: pointer;
         border-bottom: 3px solid transparent;
         transition: all 0.3s ease;
@@ -59,19 +59,19 @@
     <div class="stats-tabs">
         <button class="stats-tab {{ 'active' if active_tab == 'activity' else '' }}" 
                 onclick="switchTab('activity')">
-            📊 User Activity
+            User Activity
         </button>
         <button class="stats-tab {{ 'active' if active_tab == 'library' else '' }}" 
                 onclick="switchTab('library')">
-            📚 Library Stats
+            Library Stats
         </button>
         <button class="stats-tab {{ 'active' if active_tab == 'api' else '' }}" 
                 onclick="switchTab('api')">
-            📱 API Usage
+            API Usage
         </button>
         <button class="stats-tab {{ 'active' if active_tab == 'system' else '' }}" 
                 onclick="switchTab('system')">
-            ⚙️ System Stats
+            System Stats
         </button>
     </div>
 

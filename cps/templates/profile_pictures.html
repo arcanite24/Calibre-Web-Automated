@@ -67,17 +67,17 @@
         <small id="imageHelp" class="form-text text-muted">Upload a PNG or JPG image. Large images will be automatically resized to 200×200 pixels.</small>
       </div>
 
-      <div id="processing-message" style="display: none; color: #5bc0de; margin-top: 1rem;">
+      <div id="processing-message" class="pp-info-note">
         <span class="glyphicon glyphicon-refresh glyphicon-spin"></span> Processing image...
       </div>
 
-      <div id="resize-message" style="display: none; color: #f0ad4e; margin-top: 1rem;">
+      <div id="resize-message" class="pp-warning-note">
         <span class="glyphicon glyphicon-info-sign"></span> <span id="resize-text"></span>
       </div>
 
       <input type="hidden" id="image_data" name="image_data">
 
-      <img id="preview" src="#" alt="Circular preview of your profile picture" role="img" aria-label="Profile picture preview" />
+      <img id="preview" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="Circular preview of your profile picture" role="img" aria-label="Profile picture preview" />
 
       <div class="pp-buttons mt-4">
         <a class="btn btn-default" href="{{ url_for('admin.admin') }}">Back to Admin Page</a>

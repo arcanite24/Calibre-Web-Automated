@@ -8,10 +8,11 @@
     {% endif %}
     <style>
         .modal-card {
-            background-color: #6d6d6d40;
+            background-color: var(--cwa-bg-raised);
             padding: 2rem;
             margin: 2rem;
             border-radius: 1rem;
+            border: 1px solid var(--cwa-border);
         }
 
         .book-detail-page {
@@ -23,14 +24,13 @@
 
         .book-detail-card {
             width: min(1500px, 100%);
-            background: rgba(0, 0, 0, 0.20);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: var(--cwa-bg-raised);
+            border: 1px solid var(--cwa-border);
             border-radius: 18px;
             padding: 4rem;
             display: flex;
             flex-direction: column;
             gap: 4rem;
-            backdrop-filter: blur(6px);
         }
 
         .book-detail-main {
@@ -48,7 +48,7 @@
             width: 100%;
             height: auto;
             border-radius: 12px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+            box-shadow: var(--cwa-shadow-md);
         }
 
         .book-detail-meta {
@@ -65,13 +65,14 @@
 
         .book-detail-meta h2#title {
             margin: 0;
-            font-size: 3rem;
+            font-size: var(--cwa-text-3xl);
             margin-bottom: 1rem;
         }
 
         .book-detail-meta .author {
             margin: 0;
             opacity: 0.85;
+            color: var(--cwa-ink-2);
         }
 
         .book-metadata {
@@ -84,8 +85,8 @@
             display: flex;
             align-items: center;
             padding: 1rem 1.5rem;
-            background: rgba(0, 0, 0, 0.2);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: var(--cwa-bg-elevated);
+            border: 1px solid var(--cwa-border);
             border-radius: 10px;
             flex-wrap: wrap;
             width: fit-content;
@@ -96,6 +97,7 @@
             font-weight: 600;
             opacity: 0.85;
             margin-left: 10px;
+            color: var(--cwa-ink-3);
         }
 
         .meta-value {
@@ -113,9 +115,10 @@
             gap: 4px;
             padding: 2px 8px;
             border-radius: 999px;
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: var(--cwa-bg-active);
+            border: 1px solid var(--cwa-border-strong);
             font-size: 0.85em;
+            color: var(--cwa-ink-2);
         }
 
         .meta-pill.tag-pill,
@@ -131,7 +134,7 @@
             right: 8px;
             top: 50%;
             transform: translateY(-50%);
-            color: rgba(255, 255, 255, 0.45);
+            color: var(--cwa-ink-3);
             font-size: 12px;
             line-height: 1;
         }
@@ -149,14 +152,13 @@
             bottom: 0;
             background: transparent;
             border: none;
-            color: rgba(255, 255, 255, 0.7);
+            color: var(--cwa-ink-2);
             font-size: 12px;
             line-height: 1;
             padding: 0 8px;
             cursor: pointer;
             display: none;
             width: 24px;
-            display: none;
             align-items: center;
             justify-content: center;
             z-index: 1;
@@ -164,12 +166,8 @@
 
         .meta-pill.tag-pill:hover .tag-remove,
         .meta-pill.shelf-pill:hover .shelf-remove {
-            background: rgba(255, 255, 255, 0.08);
+            background: var(--cwa-bg-hover);
             border-radius: 999px;
-        }
-
-        .meta-pill.tag-pill:hover .tag-remove,
-        .meta-pill.shelf-pill:hover .shelf-remove {
             display: inline-flex;
         }
 
@@ -180,7 +178,7 @@
 
         button#add-tag-pill:hover,
         button#add-shelf-pill:hover {
-            background: rgba(255, 255, 255, 0.3);
+            background: var(--cwa-bg-hover);
         }
 
         .tag-add-input,
@@ -195,22 +193,22 @@
         }
 
         .shelf-add-select {
-            background: rgba(0, 0, 0, 0.1);
+            background: var(--cwa-bg-sunken);
             border-radius: 999px;
             padding: 2px 28px 2px 10px;
-            color: rgba(255, 255, 255, 0.95);
+            color: var(--cwa-ink);
             margin-top: 4px;
             margin-bottom: 4px;
         }
 
         .shelf-add-select:focus {
-            border-color: rgba(255, 255, 255, 0.45);
-            box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.12);
+            border-color: var(--cwa-accent-border);
+            box-shadow: var(--cwa-focus);
         }
 
         .shelf-add-select option {
-            background: rgba(15, 15, 15, 0.98);
-            color: rgba(255, 255, 255, 0.95);
+            background: var(--cwa-bg-raised);
+            color: var(--cwa-ink);
         }
 
         .meta-pill.uuid-copy {
@@ -234,7 +232,7 @@
 
         .book-detail-description {
             padding-top: 4rem;
-            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            border-top: 1px solid var(--cwa-border);
         }
 
         .book-detail-description h3 {
@@ -254,11 +252,11 @@
 
         .rating .glyphicon {
             font-size: 18px;
-            color: #f6d365;
+            color: var(--cwa-accent);
         }
 
         .rating .glyphicon-star-empty {
-            color: #ffffff82;
+            color: var(--cwa-border-strong);
         }
 
         .rating .rating-input {
@@ -273,12 +271,12 @@
         .action-toast {
             position: fixed;
             z-index: 1055;
-            background: rgba(20, 20, 20, 0.92);
-            color: #fff;
+            background: var(--cwa-bg-elevated);
+            color: var(--cwa-ink);
             padding: 8px 12px;
             border-radius: 8px;
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+            border: 1px solid var(--cwa-border-strong);
+            box-shadow: var(--cwa-shadow-lg);
             font-size: 12px;
             display: none;
             white-space: nowrap;
@@ -333,14 +331,16 @@
             justify-content: center;
             border-radius: 10px;
             background-color: transparent !important;
-            border: 1px solid rgba(255, 255, 255, 0.2) !important;
+            border: 1px solid var(--cwa-border-strong) !important;
             box-shadow: none !important;
             line-height: 1;
+            color: var(--cwa-ink-2);
         }
 
         .action-icon-btn:hover {
-            background-color: rgba(255, 255, 255, 0.08) !important;
-            border-color: rgba(255, 255, 255, 0.35) !important;
+            background-color: var(--cwa-bg-hover) !important;
+            border-color: var(--cwa-border-strong) !important;
+            color: var(--cwa-ink);
         }
 
         .action-icon-btn .glyphicon {
@@ -416,63 +416,12 @@
         }
         
         {% if g.current_theme == 1 %}
-        /* Pre-apply actual caliBlur button styles to prevent FOUC on detail page */
-        .btn {
-            display: inline-block;
-            padding: 6px 16px;
-            font-family: Open Sans Bold, Helvetica Neue, Helvetica, Arial, sans-serif;
-            border: 0;
-            margin-bottom: 0;
-            line-height: 1.71428571;
-            text-align: center;
-            border-radius: 3px;
-            white-space: nowrap;
-            -o-user-select: none;
-            user-select: none;
-        }
-        
-        .btn-primary {
-            color: #fff;
-            background-color: #161f27b3;
-            border-color: hsla(0, 0%, 100%, .25);
-        }
-        
-        .book-meta .btn-info,
-        .book-meta .btn-success {
-            background-color: rgba(0, 0, 0, .15);
-            color: hsla(0, 0%, 100%, .7);
-            font-size: 13px;
-            display: inline-block;
-            border-radius: 4px;
-            vertical-align: middle;
-            font-family: Open Sans Bold, Helvetica Neue, Helvetica, Arial, sans-serif;
-            -webkit-transition: background-color .2s, color .2s;
-            -o-transition: background-color .2s, color .2s;
-            transition: background-color .2s, color .2s;
-            text-transform: none;
-            overflow: hidden;
-        }
-
-        .book-meta .btn-info:hover,
-        .book-meta .btn-success:hover {
-            color: #fff;
-            text-decoration: underline;
-        }
-
-        #add-to-shelf > span, #btnGroupDrop1 > span, #readbtn > span, #sendbtn, #sendToEReaderBtn > span, .book-meta .btn-toolbar > .btn-group > .btn-group:nth-child(1) > a:first-of-type > span, .book-meta .btn-toolbar > .btn-group > .btn-warning > span, .btn-toolbar > .btn-group > #btnGroupDrop2 > span, .btn-toolbar > .btn-group > .btn-group > #btnGroupDrop2 > span {
-            color: #fff !important;
-        }
-
-        @media only screen and (max-width: 445px) {
-            .btn-group {
-                height: auto !important;
-            }
-        }
+        /* Theme button styles are provided by cwa-theme.css (no FOUC — theme CSS is lean). */
         {% endif %}
     </style>
 {% endblock %}
 {% block body %}
-<div class="discover" style="margin: 0px !important;">
+<div class="discover">
 <h2>{{title}}</h2>
 <div class="single">
     <div class="book-detail-page">
@@ -551,11 +500,12 @@
                                         {% endif %}
                                     {% endif %}
 
-                                    {% if current_user.role_edit() %}
-                                        <a href="{{ url_for('edit-book.show_edit_book', book_id=entry.id) }}"
-                                           class="btn btn-primary action-icon-btn" role="button" title="{{ _('Edit Metadata') }}" aria-label="{{ _('Edit Metadata') }}">
-                                            <span class="glyphicon glyphicon-pencil"></span>
-                                        </a>
+                                    {% if current_user.role_admin() %}
+                                        <button type="button" class="btn btn-primary action-icon-btn" id="ai-metadata-fix"
+                                                title="{{ _('AI Metadata Fix') }}" aria-label="{{ _('AI Metadata Fix') }}"
+                                                data-book-id="{{ entry.id }}">
+                                            <span class="glyphicon glyphicon-flash"></span>
+                                        </button>
                                     {% endif %}
                                     {% if current_user.role_edit() and current_user.role_delete_books() %}
                                         <button type="button" class="btn btn-danger action-icon-btn" id="delete"
@@ -890,7 +840,7 @@
                                 {% if current_user.kindle_mail %}
                                 <div class="form-group">
                                     <fieldset>
-                                        <legend style="color: whitesmoke !important;">{{ _('Choose email addresses:') }}</legend>
+                                        <legend class="modal-legend">{{ _('Choose email addresses:') }}</legend>
                                         {% if ',' in current_user.kindle_mail %}
                                             <div class="checkbox">
                                                 <label for="selectAllEmails">
@@ -914,7 +864,7 @@
                                 {% if current_user.allow_additional_ereader_emails %}
                                 <div class="form-group">
                                     <fieldset>
-                                        <legend style="color: whitesmoke !important;">{{ _('Additional email addresses:') }}</legend>
+                                        <legend class="modal-legend">{{ _('Additional email addresses:') }}</legend>
                                         <label for="custom_emails">{{ _('Enter additional email addresses (separated by commas):') }}</label>
                                         <textarea id="custom_emails" name="custom_emails" class="form-control" rows="3" placeholder="{{ _('example@domain.com, another@domain.com') }}"></textarea>
                                         <small class="help-block">{{ _('Enter one or more email addresses separated by commas') }}</small>
@@ -971,6 +921,34 @@
 <script type="text/javascript">
     $(function () {
         var toastTimer;
+        // AI Metadata Fix — start a single-book AI audit run (admin only).
+        var $aiFix = $("#ai-metadata-fix");
+        if ($aiFix.length) {
+            var aiFixStartUrl = {{ url_for('ai_metadata_audit.start_run')|tojson }};
+            var aiFixOverviewUrl = {{ url_for('ai_metadata_audit.overview')|tojson }};
+            var aiFixConfirm = {{ _('Run AI metadata fix for "%(title)s"? It will analyze the book and apply confident metadata corrections (a metadata.db backup is created first).', title=entry.title)|tojson }};
+            var aiFixError = {{ _('Failed to start AI metadata fix')|tojson }};
+            $aiFix.on("click", function () {
+                var bookId = $aiFix.data("book-id");
+                if (!window.confirm(aiFixConfirm)) {
+                    return;
+                }
+                var csrf = $("input[name='csrf_token']").val() || "";
+                $.ajax({
+                    url: aiFixStartUrl,
+                    method: "post",
+                    dataType: "json",
+                    headers: { "X-CSRFToken": csrf },
+                    data: "scope=ids:" + bookId + "&mode=full&batch_size=1",
+                    contentType: "application/x-www-form-urlencoded"
+                }).done(function () {
+                    window.location.href = aiFixOverviewUrl + "?scope=ids:" + bookId;
+                }).fail(function (xhr) {
+                    var msg = (xhr.responseJSON && xhr.responseJSON.error) || aiFixError;
+                    window.alert(msg);
+                });
+            });
+        }
         function showActionToast(message, anchor) {
             if (!message) {
                 return;

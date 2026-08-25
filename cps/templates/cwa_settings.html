@@ -45,7 +45,7 @@
   }
   
   .metadata-provider-disabled {
-    color: #888;
+    color: var(--cwa-ink-3);
     font-style: italic;
   }
   
@@ -54,10 +54,10 @@
     position: relative;
     isolation: isolate;
     contain: layout style;
-    border: 1px solid #444;
+    border: 1px solid var(--cwa-border-strong);
     border-radius: 4px;
     padding-inline: 30px;
-    background-color: #151e2680;
+    background-color: var(--cwa-bg-sunken)80;
     width: -webkit-fill-available;
     padding-top: 20px;
     padding-bottom: 10px;
@@ -97,10 +97,10 @@
   }
 
   div#metadata_provider_enabled_list {
-    border: 1px solid #444;
+    border: 1px solid var(--cwa-border-strong);
     border-radius: 4px;
     padding: 10px;
-    background-color: #151e2680;
+    background-color: var(--cwa-bg-sunken)80;
     display: flex;
     flex-wrap: wrap;
     column-gap: 12px;
@@ -136,9 +136,9 @@
       <h4 class="settings-section-header">{{_('Enable/Disable Calibre-Web Automated Services')}}</h4>
       
       {% if cwa_settings['auto_convert'] %}
-      <input type="checkbox" id="auto_convert" name="auto_convert" value="True" checked style="accent-color: var(--color-secondary);" data-toggle="tooltip"data-placement="right" data-html="true" title="Placeholder">
+      <input type="checkbox" id="auto_convert" name="auto_convert" value="True" checked data-toggle="tooltip"data-placement="right" data-html="true" title="Placeholder">
       {% else %}
-      <input type="checkbox" id="auto_convert" name="auto_convert" value="True" style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" data-html="true" title="Placeholder">
+      <input type="checkbox" id="auto_convert" name="auto_convert" value="True" data-toggle="tooltip" data-placement="right" data-html="true" title="Placeholder">
       {% endif %}
       <label for="auto_convert" style="padding-left: 10px;">{{_('Enable CWA Auto-Convert')}}</label><br>
       <p class="cwa-settings-tooltip">
@@ -147,9 +147,9 @@
       </p>
 
       {% if cwa_settings['auto_metadata_enforcement'] %}
-      <input type="checkbox" id="auto_metadata_enforcement" name="auto_metadata_enforcement" value="True" checked style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" data-html="true" title="Placeholder">
+      <input type="checkbox" id="auto_metadata_enforcement" name="auto_metadata_enforcement" value="True" checked data-toggle="tooltip" data-placement="right" data-html="true" title="Placeholder">
       {% else %}
-      <input type="checkbox" id="auto_metadata_enforcement" name="auto_metadata_enforcement" value="True" style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" data-html="true" title="Placeholder">
+      <input type="checkbox" id="auto_metadata_enforcement" name="auto_metadata_enforcement" value="True" data-toggle="tooltip" data-placement="right" data-html="true" title="Placeholder">
       {% endif %}
       <label for="auto_metadata_enforcement" style="padding-left: 10px;">{{_('Enable CWA Automatic Cover & Metadata Enforcement Service')}}</label><br>
       <p class="cwa-settings-tooltip">
@@ -160,9 +160,9 @@
       </p>
 
       {% if cwa_settings['kindle_epub_fixer'] %}
-      <input type="checkbox" id="kindle_epub_fixer" name="kindle_epub_fixer" value="True" checked style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="Does NOT require restart for changes to take effect">
+      <input type="checkbox" id="kindle_epub_fixer" name="kindle_epub_fixer" value="True" checked data-toggle="tooltip" data-placement="right" title="Does NOT require restart for changes to take effect">
       {% else %}
-      <input type="checkbox" id="kindle_epub_fixer" name="kindle_epub_fixer" value="True" style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="Does NOT require restart for changes to take effect">
+      <input type="checkbox" id="kindle_epub_fixer" name="kindle_epub_fixer" value="True" data-toggle="tooltip" data-placement="right" title="Does NOT require restart for changes to take effect">
       {% endif %}
       <label for="kindle_epub_fixer" style="padding-left: 10px;">{{_('Enable CWA Kindle EPUB Fixer')}}</label><br>
       <p class="cwa-settings-tooltip">
@@ -174,9 +174,9 @@
         <small>{{_('This tool was adapted from the <a href=\"https://kindle-epub-fix.netlify.app/\">kindle-epub-fix.netlify.app</a> tool made by <a href=\"https://github.com/innocenat\">innocenat</a>.') | safe }}</small>
       </div>
       {% if cwa_settings.get('koreader_sync_enabled') %}
-      <input type="checkbox" id="koreader_sync_enabled" name="koreader_sync_enabled" value="True" checked style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="Does NOT require restart for changes to take effect">
+      <input type="checkbox" id="koreader_sync_enabled" name="koreader_sync_enabled" value="True" checked data-toggle="tooltip" data-placement="right" title="Does NOT require restart for changes to take effect">
       {% else %}
-      <input type="checkbox" id="koreader_sync_enabled" name="koreader_sync_enabled" value="True" style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="Does NOT require restart for changes to take effect">
+      <input type="checkbox" id="koreader_sync_enabled" name="koreader_sync_enabled" value="True" data-toggle="tooltip" data-placement="right" title="Does NOT require restart for changes to take effect">
       {% endif %}
       <label for="koreader_sync_enabled" style="padding-left: 10px;">{{_('Enable KOReader Sync (CWA Plugin)')}}</label><br>
       <p class="cwa-settings-tooltip">
@@ -185,9 +185,9 @@
         {{_('Note: Enabling this starts a checksum backfill service at startup which can temporarily lock metadata.db. To stop a running backfill, restart the container after disabling.') }}
       </p>
       {% if cwa_settings.get('kindle_epub_fixer_aggressive') %}
-      <input type="checkbox" id="kindle_epub_fixer_aggressive" name="kindle_epub_fixer_aggressive" value="True" checked style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="Riskier transformations; use only if safe mode fails">
+      <input type="checkbox" id="kindle_epub_fixer_aggressive" name="kindle_epub_fixer_aggressive" value="True" checked data-toggle="tooltip" data-placement="right" title="Riskier transformations; use only if safe mode fails">
       {% else %}
-      <input type="checkbox" id="kindle_epub_fixer_aggressive" name="kindle_epub_fixer_aggressive" value="True" style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="Riskier transformations; use only if safe mode fails">
+      <input type="checkbox" id="kindle_epub_fixer_aggressive" name="kindle_epub_fixer_aggressive" value="True" data-toggle="tooltip" data-placement="right" title="Riskier transformations; use only if safe mode fails">
       {% endif %}
       <label for="kindle_epub_fixer_aggressive" style="padding-left: 10px;">{{_('Enable Aggressive EPUB Fixer Mode (riskier)')}}</label><br>
       <p class="cwa-settings-tooltip">
@@ -195,9 +195,9 @@
       </p>
 
       {% if cwa_settings['archived_cleanup_enabled'] %}
-      <input type="checkbox" id="archived_cleanup_enabled" name="archived_cleanup_enabled" value="True" checked style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="Runs daily by default">
+      <input type="checkbox" id="archived_cleanup_enabled" name="archived_cleanup_enabled" value="True" checked data-toggle="tooltip" data-placement="right" title="Runs daily by default">
       {% else %}
-      <input type="checkbox" id="archived_cleanup_enabled" name="archived_cleanup_enabled" value="True" style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="Runs daily by default">
+      <input type="checkbox" id="archived_cleanup_enabled" name="archived_cleanup_enabled" value="True" data-toggle="tooltip" data-placement="right" title="Runs daily by default">
       {% endif %}
       <label for="archived_cleanup_enabled" style="padding-left: 10px;">{{_('Enable Archived Book Cleanup')}}</label><br>
       <p class="cwa-settings-tooltip">
@@ -208,7 +208,7 @@
         <label for="archived_cleanup_schedule" class="settings-section-header" style="padding-right: 10px;">{{_('Cleanup Schedule:')}}</label>
         <select name="archived_cleanup_schedule" 
                 id="archived_cleanup_schedule" 
-                style="padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: #151e2680; min-width: 200px;"
+                style="padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: var(--cwa-bg-sunken)80; min-width: 200px;"
                 onchange="toggleArchivedCleanupScheduleOptions()">
           <optgroup label="{{_('Frequent Intervals')}}">
             <option value="15min" {% if cwa_settings.get('archived_cleanup_schedule', 'daily') == '15min' %}selected{% endif %}>{{_('Every 15 Minutes')}}</option>
@@ -225,13 +225,13 @@
             <option value="monthly" {% if cwa_settings.get('archived_cleanup_schedule', 'daily') == 'monthly' %}selected{% endif %}>{{_('Monthly on Specific Day')}}</option>
           </optgroup>
         </select>
-        <small style="color: #bbbbbb; margin-left: 10px;">{{_('Default: daily at 03:00')}}</small>
+        <small style="color: var(--cwa-ink-3); margin-left: 10px;">{{_('Default: daily at 03:00')}}</small>
 
         <div id="archived_cleanup_day_selector" style="margin-top: 10px; display: none;">
-          <label style="color: #bbbbbb; margin-right: 10px;">{{_('Day of Week:')}}</label>
+          <label style="color: var(--cwa-ink-3); margin-right: 10px;">{{_('Day of Week:')}}</label>
           <select name="archived_cleanup_schedule_day" 
                   id="archived_cleanup_schedule_day"
-                  style="padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: #151e2680;">
+                  style="padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: var(--cwa-bg-sunken)80;">
             <option value="monday" {% if cwa_settings.get('archived_cleanup_schedule_day', 'sunday') == 'monday' %}selected{% endif %}>{{_('Monday')}}</option>
             <option value="tuesday" {% if cwa_settings.get('archived_cleanup_schedule_day', 'sunday') == 'tuesday' %}selected{% endif %}>{{_('Tuesday')}}</option>
             <option value="wednesday" {% if cwa_settings.get('archived_cleanup_schedule_day', 'sunday') == 'wednesday' %}selected{% endif %}>{{_('Wednesday')}}</option>
@@ -243,27 +243,27 @@
         </div>
 
         <div id="archived_cleanup_monthday_selector" style="margin-top: 10px; display: none;">
-          <label style="color: #bbbbbb; margin-right: 10px;">{{_('Day of Month:')}}</label>
+          <label style="color: var(--cwa-ink-3); margin-right: 10px;">{{_('Day of Month:')}}</label>
           <input type="number" 
                  name="archived_cleanup_schedule_day" 
                  id="archived_cleanup_schedule_monthday"
                  value="{{ cwa_settings.get('archived_cleanup_schedule_day', '1') if cwa_settings.get('archived_cleanup_schedule', 'daily') == 'monthly' else '1' }}" 
                  min="1" 
                  max="28"
-                 style="width: 80px; padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: #151e2680;">
-          <small style="color: #888; margin-left: 5px;">{{_('(1-28)')}}</small>
+                 style="width: 80px; padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: var(--cwa-bg-sunken)80;">
+          <small style="color: var(--cwa-ink-3); margin-left: 5px;">{{_('(1-28)')}}</small>
         </div>
 
         <div id="archived_cleanup_hour_selector" style="margin-top: 10px; display: none;">
-          <label style="color: #bbbbbb; margin-right: 10px;">{{_('Time of Day:')}}</label>
+          <label style="color: var(--cwa-ink-3); margin-right: 10px;">{{_('Time of Day:')}}</label>
           <select name="archived_cleanup_schedule_hour" 
                   id="archived_cleanup_schedule_hour"
-                  style="padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: #151e2680;">
+                  style="padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: var(--cwa-bg-sunken)80;">
             {% for hour in range(24) %}
             <option value="{{hour}}" {% if cwa_settings.get('archived_cleanup_schedule_hour', 3) == hour %}selected{% endif %}>{{ "%02d:00"|format(hour) }}</option>
             {% endfor %}
           </select>
-          <small style="color: #888; margin-left: 5px;">{{_('(Server timezone: %(tz)s)', tz=config.config_timezone or 'UTC')}}</small>
+          <small style="color: var(--cwa-ink-3); margin-left: 5px;">{{_('(Server timezone: %(tz)s)', tz=config.config_timezone or 'UTC')}}</small>
         </div>
       </div>
 
@@ -295,9 +295,9 @@
       </script>
 
       {% if cwa_settings['auto_metadata_fetch_enabled'] %}
-      <input type="checkbox" id="auto_metadata_fetch_enabled" name="auto_metadata_fetch_enabled" value="True" checked style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="Automatically fetches metadata for newly ingested books">
+      <input type="checkbox" id="auto_metadata_fetch_enabled" name="auto_metadata_fetch_enabled" value="True" checked data-toggle="tooltip" data-placement="right" title="Automatically fetches metadata for newly ingested books">
       {% else %}
-      <input type="checkbox" id="auto_metadata_fetch_enabled" name="auto_metadata_fetch_enabled" value="True" style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="Automatically fetches metadata for newly ingested books">
+      <input type="checkbox" id="auto_metadata_fetch_enabled" name="auto_metadata_fetch_enabled" value="True" data-toggle="tooltip" data-placement="right" title="Automatically fetches metadata for newly ingested books">
       {% endif %}
       <label for="auto_metadata_fetch_enabled" style="padding-left: 10px;">{{_('Enable Automatic Metadata Fetching for New Books')}}</label><br>
       <p class="cwa-settings-tooltip">
@@ -305,9 +305,9 @@
       </p>
 
       {% if cwa_settings['auto_metadata_smart_application'] %}
-      <input type="checkbox" id="auto_metadata_smart_application" name="auto_metadata_smart_application" value="True" checked style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="Apply intelligent criteria when replacing existing metadata">
+      <input type="checkbox" id="auto_metadata_smart_application" name="auto_metadata_smart_application" value="True" checked data-toggle="tooltip" data-placement="right" title="Apply intelligent criteria when replacing existing metadata">
       {% else %}
-      <input type="checkbox" id="auto_metadata_smart_application" name="auto_metadata_smart_application" value="True" style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="Apply intelligent criteria when replacing existing metadata">
+      <input type="checkbox" id="auto_metadata_smart_application" name="auto_metadata_smart_application" value="True" data-toggle="tooltip" data-placement="right" title="Apply intelligent criteria when replacing existing metadata">
       {% endif %}
       <label for="auto_metadata_smart_application" style="padding-left: 10px;">{{_('Enable Smart Metadata Application')}}</label><br>
       <p class="cwa-settings-tooltip">
@@ -315,8 +315,8 @@
       </p>
 
       <!-- Metadata Field Selection -->
-      <div id="metadata-field-selection" style="margin-top: 20px; padding: 2rem; border: 1px solid transparent; border-radius: 6px; background-color: #1d28328a;">
-        <h5 style="margin-bottom: 15px; color: var(--color-text);">📝 {{_('Metadata Fields to Update')}}</h5>
+      <div id="metadata-field-selection" style="margin-top: 20px; padding: 2rem; border: 1px solid transparent; border-radius: 6px; background-color: var(--cwa-bg-raised);">
+        <h5 style="margin-bottom: 15px; color: var(--color-text);">{{_('Metadata Fields to Update')}}</h5>
         <p class="cwa-settings-tooltip" style="margin-bottom: 15px; margin-left: 0px !important;">
           {{_('Select which metadata fields should be updated when auto-fetching. Unchecked fields will never be modified during automatic metadata fetching, preserving your existing data.')}}
         </p>
@@ -324,72 +324,72 @@
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px; padding: 2rem; margin-left: 1rem;">
           <!-- Title -->
           {% if cwa_settings['auto_metadata_update_title'] %}
-          <div><input type="checkbox" id="auto_metadata_update_title" name="auto_metadata_update_title" value="True" checked style="accent-color: var(--color-secondary);"> <label for="auto_metadata_update_title">📖 {{_('Title')}}</label></div>
+          <div><input type="checkbox" id="auto_metadata_update_title" name="auto_metadata_update_title" value="True" checked> <label for="auto_metadata_update_title">📖 {{_('Title')}}</label></div>
           {% else %}
-          <div><input type="checkbox" id="auto_metadata_update_title" name="auto_metadata_update_title" value="True" style="accent-color: var(--color-secondary);"> <label for="auto_metadata_update_title">📖 {{_('Title')}}</label></div>
+          <div><input type="checkbox" id="auto_metadata_update_title" name="auto_metadata_update_title" value="True"> <label for="auto_metadata_update_title">📖 {{_('Title')}}</label></div>
           {% endif %}
           
           <!-- Authors -->
           {% if cwa_settings['auto_metadata_update_authors'] %}
-          <div><input type="checkbox" id="auto_metadata_update_authors" name="auto_metadata_update_authors" value="True" checked style="accent-color: var(--color-secondary);"> <label for="auto_metadata_update_authors">✍️ {{_('Authors')}}</label></div>
+          <div><input type="checkbox" id="auto_metadata_update_authors" name="auto_metadata_update_authors" value="True" checked> <label for="auto_metadata_update_authors">✍️ {{_('Authors')}}</label></div>
           {% else %}
-          <div><input type="checkbox" id="auto_metadata_update_authors" name="auto_metadata_update_authors" value="True" style="accent-color: var(--color-secondary);"> <label for="auto_metadata_update_authors">✍️ {{_('Authors')}}</label></div>
+          <div><input type="checkbox" id="auto_metadata_update_authors" name="auto_metadata_update_authors" value="True"> <label for="auto_metadata_update_authors">✍️ {{_('Authors')}}</label></div>
           {% endif %}
           
           <!-- Description -->
           {% if cwa_settings['auto_metadata_update_description'] %}
-          <div><input type="checkbox" id="auto_metadata_update_description" name="auto_metadata_update_description" value="True" checked style="accent-color: var(--color-secondary);"> <label for="auto_metadata_update_description">📝 {{_('Description')}}</label></div>
+          <div><input type="checkbox" id="auto_metadata_update_description" name="auto_metadata_update_description" value="True" checked> <label for="auto_metadata_update_description">📝 {{_('Description')}}</label></div>
           {% else %}
-          <div><input type="checkbox" id="auto_metadata_update_description" name="auto_metadata_update_description" value="True" style="accent-color: var(--color-secondary);"> <label for="auto_metadata_update_description">📝 {{_('Description')}}</label></div>
+          <div><input type="checkbox" id="auto_metadata_update_description" name="auto_metadata_update_description" value="True"> <label for="auto_metadata_update_description">📝 {{_('Description')}}</label></div>
           {% endif %}
           
           <!-- Publisher -->
           {% if cwa_settings['auto_metadata_update_publisher'] %}
-          <div><input type="checkbox" id="auto_metadata_update_publisher" name="auto_metadata_update_publisher" value="True" checked style="accent-color: var(--color-secondary);"> <label for="auto_metadata_update_publisher">🏢 {{_('Publisher')}}</label></div>
+          <div><input type="checkbox" id="auto_metadata_update_publisher" name="auto_metadata_update_publisher" value="True" checked> <label for="auto_metadata_update_publisher">🏢 {{_('Publisher')}}</label></div>
           {% else %}
-          <div><input type="checkbox" id="auto_metadata_update_publisher" name="auto_metadata_update_publisher" value="True" style="accent-color: var(--color-secondary);"> <label for="auto_metadata_update_publisher">🏢 {{_('Publisher')}}</label></div>
+          <div><input type="checkbox" id="auto_metadata_update_publisher" name="auto_metadata_update_publisher" value="True"> <label for="auto_metadata_update_publisher">🏢 {{_('Publisher')}}</label></div>
           {% endif %}
           
           <!-- Tags -->
           {% if cwa_settings['auto_metadata_update_tags'] %}
-          <div><input type="checkbox" id="auto_metadata_update_tags" name="auto_metadata_update_tags" value="True" checked style="accent-color: var(--color-secondary);"> <label for="auto_metadata_update_tags">🏷️ {{_('Tags/Genres')}}</label></div>
+          <div><input type="checkbox" id="auto_metadata_update_tags" name="auto_metadata_update_tags" value="True" checked> <label for="auto_metadata_update_tags">🏷️ {{_('Tags/Genres')}}</label></div>
           {% else %}
-          <div><input type="checkbox" id="auto_metadata_update_tags" name="auto_metadata_update_tags" value="True" style="accent-color: var(--color-secondary);"> <label for="auto_metadata_update_tags">🏷️ {{_('Tags/Genres')}}</label></div>
+          <div><input type="checkbox" id="auto_metadata_update_tags" name="auto_metadata_update_tags" value="True"> <label for="auto_metadata_update_tags">🏷️ {{_('Tags/Genres')}}</label></div>
           {% endif %}
           
           <!-- Series -->
           {% if cwa_settings['auto_metadata_update_series'] %}
-          <div><input type="checkbox" id="auto_metadata_update_series" name="auto_metadata_update_series" value="True" checked style="accent-color: var(--color-secondary);"> <label for="auto_metadata_update_series">📚 {{_('Series')}}</label></div>
+          <div><input type="checkbox" id="auto_metadata_update_series" name="auto_metadata_update_series" value="True" checked> <label for="auto_metadata_update_series">📚 {{_('Series')}}</label></div>
           {% else %}
-          <div><input type="checkbox" id="auto_metadata_update_series" name="auto_metadata_update_series" value="True" style="accent-color: var(--color-secondary);"> <label for="auto_metadata_update_series">📚 {{_('Series')}}</label></div>
+          <div><input type="checkbox" id="auto_metadata_update_series" name="auto_metadata_update_series" value="True"> <label for="auto_metadata_update_series">📚 {{_('Series')}}</label></div>
           {% endif %}
           
           <!-- Rating -->
           {% if cwa_settings['auto_metadata_update_rating'] %}
-          <div><input type="checkbox" id="auto_metadata_update_rating" name="auto_metadata_update_rating" value="True" checked style="accent-color: var(--color-secondary);"> <label for="auto_metadata_update_rating">⭐ {{_('Rating')}}</label></div>
+          <div><input type="checkbox" id="auto_metadata_update_rating" name="auto_metadata_update_rating" value="True" checked> <label for="auto_metadata_update_rating">⭐ {{_('Rating')}}</label></div>
           {% else %}
-          <div><input type="checkbox" id="auto_metadata_update_rating" name="auto_metadata_update_rating" value="True" style="accent-color: var(--color-secondary);"> <label for="auto_metadata_update_rating">⭐ {{_('Rating')}}</label></div>
+          <div><input type="checkbox" id="auto_metadata_update_rating" name="auto_metadata_update_rating" value="True"> <label for="auto_metadata_update_rating">⭐ {{_('Rating')}}</label></div>
           {% endif %}
           
           <!-- Published Date -->
           {% if cwa_settings['auto_metadata_update_published_date'] %}
-          <div><input type="checkbox" id="auto_metadata_update_published_date" name="auto_metadata_update_published_date" value="True" checked style="accent-color: var(--color-secondary);"> <label for="auto_metadata_update_published_date">📅 {{_('Publication Date')}}</label></div>
+          <div><input type="checkbox" id="auto_metadata_update_published_date" name="auto_metadata_update_published_date" value="True" checked> <label for="auto_metadata_update_published_date">📅 {{_('Publication Date')}}</label></div>
           {% else %}
-          <div><input type="checkbox" id="auto_metadata_update_published_date" name="auto_metadata_update_published_date" value="True" style="accent-color: var(--color-secondary);"> <label for="auto_metadata_update_published_date">📅 {{_('Publication Date')}}</label></div>
+          <div><input type="checkbox" id="auto_metadata_update_published_date" name="auto_metadata_update_published_date" value="True"> <label for="auto_metadata_update_published_date">📅 {{_('Publication Date')}}</label></div>
           {% endif %}
           
           <!-- Identifiers -->
           {% if cwa_settings['auto_metadata_update_identifiers'] %}
-          <div><input type="checkbox" id="auto_metadata_update_identifiers" name="auto_metadata_update_identifiers" value="True" checked style="accent-color: var(--color-secondary);"> <label for="auto_metadata_update_identifiers">🔢 {{_('Identifiers (ISBN, etc.)')}}</label></div>
+          <div><input type="checkbox" id="auto_metadata_update_identifiers" name="auto_metadata_update_identifiers" value="True" checked> <label for="auto_metadata_update_identifiers">🔢 {{_('Identifiers (ISBN, etc.)')}}</label></div>
           {% else %}
-          <div><input type="checkbox" id="auto_metadata_update_identifiers" name="auto_metadata_update_identifiers" value="True" style="accent-color: var(--color-secondary);"> <label for="auto_metadata_update_identifiers">🔢 {{_('Identifiers (ISBN, etc.)')}}</label></div>
+          <div><input type="checkbox" id="auto_metadata_update_identifiers" name="auto_metadata_update_identifiers" value="True"> <label for="auto_metadata_update_identifiers">🔢 {{_('Identifiers (ISBN, etc.)')}}</label></div>
           {% endif %}
           
           <!-- Cover -->
           {% if cwa_settings['auto_metadata_update_cover'] %}
-          <div><input type="checkbox" id="auto_metadata_update_cover" name="auto_metadata_update_cover" value="True" checked style="accent-color: var(--color-secondary);"> <label for="auto_metadata_update_cover">🖼️ {{_('Cover Image')}}</label></div>
+          <div><input type="checkbox" id="auto_metadata_update_cover" name="auto_metadata_update_cover" value="True" checked> <label for="auto_metadata_update_cover">🖼️ {{_('Cover Image')}}</label></div>
           {% else %}
-          <div><input type="checkbox" id="auto_metadata_update_cover" name="auto_metadata_update_cover" value="True" style="accent-color: var(--color-secondary);"> <label for="auto_metadata_update_cover">🖼️ {{_('Cover Image')}}</label></div>
+          <div><input type="checkbox" id="auto_metadata_update_cover" name="auto_metadata_update_cover" value="True"> <label for="auto_metadata_update_cover">🖼️ {{_('Cover Image')}}</label></div>
           {% endif %}
         </div>
         
@@ -412,8 +412,8 @@
                         padding: 5px;
                         border: 1px solid transparent;
                         border-radius: 4px;
-                        background-color: #151e2680;">
-          <small style="color: #bbbbbb; margin-left: 10px;">{{_('Range: 1-200 MB (default: 15)')}}</small>
+                        background-color: var(--cwa-bg-sunken)80;">
+          <small style="color: var(--cwa-ink-3); margin-left: 10px;">{{_('Range: 1-200 MB (default: 15)')}}</small>
           <div class="cwa-settings-tip" style="margin-top: 8px;">
             <small style="color: var(--color-info-text);">
               💡 <strong>{{_('Tip')}}:</strong> {{_('Limits the maximum size of cover images downloaded from metadata providers or URLs to prevent slow or stalled saves.')}}
@@ -440,8 +440,8 @@
                     padding: 5px;
                     border: 1px solid transparent;
                     border-radius: 4px;
-                    background-color: #151e2680;">
-      <small style="color: #bbbbbb; margin-left: 10px;">{{_('Range: 5-120 minutes (default: 15)')}}</small>
+                    background-color: var(--cwa-bg-sunken)80;">
+      <small style="color: var(--cwa-ink-3); margin-left: 10px;">{{_('Range: 5-120 minutes (default: 15)')}}</small>
 
       <div class="cwa-settings-tip" style="margin-top: 12px;">
         <small class="settings-explanation">
@@ -463,8 +463,8 @@
                       padding: 5px;
                       border: 1px solid transparent;
                       border-radius: 4px;
-                      background-color: #151e2680;">
-        <small style="color: #bbbbbb; margin-left: 10px;">{{_('Range: 0-10080 minutes (default: 120)')}}</small>
+                      background-color: var(--cwa-bg-sunken)80;">
+        <small style="color: var(--cwa-ink-3); margin-left: 10px;">{{_('Range: 0-10080 minutes (default: 120)')}}</small>
       </div>
 
       <div style="margin-top: 10px;">
@@ -480,8 +480,8 @@
                       padding: 5px;
                       border: 1px solid transparent;
                       border-radius: 4px;
-                      background-color: #151e2680;">
-        <small style="color: #bbbbbb; margin-left: 10px;">{{_('Range: 0-86400 seconds (default: 600)')}}</small>
+                      background-color: var(--cwa-bg-sunken)80;">
+        <small style="color: var(--cwa-ink-3); margin-left: 10px;">{{_('Range: 0-86400 seconds (default: 600)')}}</small>
       </div>
     </div>
 
@@ -502,8 +502,8 @@
                     padding: 5px;
                     border: 1px solid transparent;
                     border-radius: 4px;
-                    background-color: #151e2680;">
-      <small style="color: #bbbbbb; margin-left: 10px;">{{_('Range: 1-60 minutes (default: 5)')}}</small>
+                    background-color: var(--cwa-bg-sunken)80;">
+      <small style="color: var(--cwa-ink-3); margin-left: 10px;">{{_('Range: 1-60 minutes (default: 5)')}}</small>
     </div>
 
     <!-- Metadata Provider Hierarchy Setting -->
@@ -514,11 +514,11 @@
       </p>
       <div id="metadata_provider_hierarchy_container" style="margin-top: 15px;">
         <div id="metadata_provider_list_outer">
-          <p style="text-align: center; margin-bottom: 20px;"><span style="font-weight: 900; color: #f8be03;">↥</span>&nbsp;&nbsp;Most Preferred</p>
+          <p style="text-align: center; margin-bottom: 20px;"><span style="font-weight: 900; color: var(--cwa-accent);">↥</span>&nbsp;&nbsp;Most Preferred</p>
           <div id="metadata_provider_list">
             <!-- Providers will be populated here by JavaScript -->
           </div>
-          <p style="text-align: center; margin-top: 20px;"><span style="font-weight: 900; color: #f8be03;">↥</span>&nbsp;&nbsp;Least Preferred</p>
+          <p style="text-align: center; margin-top: 20px;"><span style="font-weight: 900; color: var(--cwa-accent);">↥</span>&nbsp;&nbsp;Least Preferred</p>
         </div>
         <input type="hidden" name="metadata_provider_hierarchy" id="metadata_provider_hierarchy_hidden" value="">
       </div>
@@ -547,13 +547,13 @@
 
     <!-- Hardcover Auto-Fetch Settings -->
     <div class="settings-container">
-      <h4 class="settings-section-header">🔖 {{_('Hardcover Auto-Fetch Settings')}}</h4>
+      <h4 class="settings-section-header"> {{_('Hardcover Auto-Fetch Settings')}}</h4>
       <p class="settings-description">
         {{_('Automatically fetch and assign Hardcover IDs to books in your library. Hardcover IDs enable reading progress sync and annotation sync with Hardcover.app when using compatible eReaders.')}}
       </p>
       
       {% if not hardcover_token_available %}
-      <div class="alert alert-warning" style="margin: 15px 0; padding: 12px; background-color: rgba(255, 193, 7, 0.1); border-left: 4px solid #ffc107; border-radius: 4px;">
+      <div class="alert alert-warning" class="cwa-warning-box">
         <strong>⚠️ {{_('Hardcover Token Required')}}</strong><br>
         <span style="font-size: 0.9em;">{{_('To enable Hardcover auto-fetch, you must set a valid HARDCOVER_TOKEN in your docker-compose environment variables or configure a global token in Basic Configuration. Without a valid token, this feature will remain disabled.')}}</span>
       </div>
@@ -562,11 +562,11 @@
       <div style="margin-top: 20px;">
         <!-- Enable Auto-Fetch -->
         {% if cwa_settings['hardcover_auto_fetch_enabled'] and hardcover_token_available %}
-        <input type="checkbox" id="hardcover_auto_fetch_enabled" name="hardcover_auto_fetch_enabled" value="True" checked style="accent-color: var(--color-secondary);" {% if not hardcover_token_available %}disabled{% endif %}>
+        <input type="checkbox" id="hardcover_auto_fetch_enabled" name="hardcover_auto_fetch_enabled" value="True" checked {% if not hardcover_token_available %}disabled{% endif %}>
         {% else %}
-        <input type="checkbox" id="hardcover_auto_fetch_enabled" name="hardcover_auto_fetch_enabled" value="True" style="accent-color: var(--color-secondary);" {% if not hardcover_token_available %}disabled{% endif %}>
+        <input type="checkbox" id="hardcover_auto_fetch_enabled" name="hardcover_auto_fetch_enabled" value="True" {% if not hardcover_token_available %}disabled{% endif %}>
         {% endif %}
-        <label for="hardcover_auto_fetch_enabled" style="padding-left: 10px; {% if not hardcover_token_available %}color: #888; cursor: not-allowed;{% endif %}">{{_('Enable Hardcover Auto-Fetch')}}</label>
+        <label for="hardcover_auto_fetch_enabled" style="padding-left: 10px; {% if not hardcover_token_available %}color: var(--cwa-ink-3); cursor: not-allowed;{% endif %}">{{_('Enable Hardcover Auto-Fetch')}}</label>
         <p class="cwa-settings-tooltip">
           {{_('Automatically search Hardcover for books without Hardcover IDs. High-confidence matches are applied automatically; low-confidence matches are queued for manual review.')}}
         </p>
@@ -576,7 +576,7 @@
           <label for="hardcover_auto_fetch_schedule" class="settings-section-header" style="padding-right: 10px;">{{_('Run Schedule:')}}</label>
           <select name="hardcover_auto_fetch_schedule" 
                   id="hardcover_auto_fetch_schedule" 
-                  style="padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: #151e2680; min-width: 200px;"
+                  style="padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: var(--cwa-bg-sunken)80; min-width: 200px;"
                   onchange="toggleScheduleOptions()"
                   {% if not hardcover_token_available %}disabled{% endif %}>
             <optgroup label="{{_('Frequent Intervals')}}">
@@ -594,14 +594,14 @@
               <option value="monthly" {% if cwa_settings['hardcover_auto_fetch_schedule'] == 'monthly' %}selected{% endif %}>{{_('Monthly on Specific Day')}}</option>
             </optgroup>
           </select>
-          <small style="color: #bbbbbb; margin-left: 10px;">{{_('How often to automatically run the Hardcover ID fetch task')}}</small>
+          <small style="color: var(--cwa-ink-3); margin-left: 10px;">{{_('How often to automatically run the Hardcover ID fetch task')}}</small>
           
           <!-- Day of Week Selector (for weekly) -->
           <div id="schedule_day_selector" style="margin-top: 10px; display: none;">
-            <label style="color: #bbbbbb; margin-right: 10px;">{{_('Day of Week:')}}</label>
+            <label style="color: var(--cwa-ink-3); margin-right: 10px;">{{_('Day of Week:')}}</label>
             <select name="hardcover_auto_fetch_schedule_day" 
                     id="hardcover_auto_fetch_schedule_day"
-                    style="padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: #151e2680;"
+                    style="padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: var(--cwa-bg-sunken)80;"
                     {% if not hardcover_token_available %}disabled{% endif %}>
               <option value="monday" {% if cwa_settings.get('hardcover_auto_fetch_schedule_day', 'sunday') == 'monday' %}selected{% endif %}>{{_('Monday')}}</option>
               <option value="tuesday" {% if cwa_settings.get('hardcover_auto_fetch_schedule_day', 'sunday') == 'tuesday' %}selected{% endif %}>{{_('Tuesday')}}</option>
@@ -615,30 +615,30 @@
           
           <!-- Day of Month Selector (for monthly) -->
           <div id="schedule_monthday_selector" style="margin-top: 10px; display: none;">
-            <label style="color: #bbbbbb; margin-right: 10px;">{{_('Day of Month:')}}</label>
+            <label style="color: var(--cwa-ink-3); margin-right: 10px;">{{_('Day of Month:')}}</label>
             <input type="number" 
                    name="hardcover_auto_fetch_schedule_day" 
                    id="hardcover_auto_fetch_schedule_monthday"
                    value="{{ cwa_settings.get('hardcover_auto_fetch_schedule_day', '1') if cwa_settings['hardcover_auto_fetch_schedule'] == 'monthly' else '1' }}" 
                    min="1" 
                    max="28"
-                   style="width: 80px; padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: #151e2680;"
+                   style="width: 80px; padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: var(--cwa-bg-sunken)80;"
                    {% if not hardcover_token_available %}disabled{% endif %}>
-            <small style="color: #888; margin-left: 5px;">{{_('(1-28)')}}</small>
+            <small style="color: var(--cwa-ink-3); margin-left: 5px;">{{_('(1-28)')}}</small>
           </div>
           
           <!-- Hour Selector (for daily/weekly/monthly) -->
           <div id="schedule_hour_selector" style="margin-top: 10px; display: none;">
-            <label style="color: #bbbbbb; margin-right: 10px;">{{_('Time of Day:')}}</label>
+            <label style="color: var(--cwa-ink-3); margin-right: 10px;">{{_('Time of Day:')}}</label>
             <select name="hardcover_auto_fetch_schedule_hour" 
                     id="hardcover_auto_fetch_schedule_hour"
-                    style="padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: #151e2680;"
+                    style="padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: var(--cwa-bg-sunken)80;"
                     {% if not hardcover_token_available %}disabled{% endif %}>
               {% for hour in range(24) %}
               <option value="{{hour}}" {% if cwa_settings.get('hardcover_auto_fetch_schedule_hour', 2) == hour %}selected{% endif %}>{{ "%02d:00"|format(hour) }}</option>
               {% endfor %}
             </select>
-            <small style="color: #888; margin-left: 5px;">{{_('(Server timezone: %(tz)s)', tz=config.config_timezone or 'UTC')}}</small>
+            <small style="color: var(--cwa-ink-3); margin-left: 5px;">{{_('(Server timezone: %(tz)s)', tz=config.config_timezone or 'UTC')}}</small>
           </div>
         </div>
         
@@ -682,9 +682,9 @@
                  min="0.5" 
                  max="1.0" 
                step="0.001"
-                 style="width: 100px; padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: #151e2680;"
+                 style="width: 100px; padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: var(--cwa-bg-sunken)80;"
                  {% if not hardcover_token_available %}disabled{% endif %}>
-          <small style="color: #bbbbbb; margin-left: 10px;">{{_('Range: 0.50-1.00 (default: 0.85)')}}</small>
+          <small style="color: var(--cwa-ink-3); margin-left: 10px;">{{_('Range: 0.50-1.00 (default: 0.85)')}}</small>
           <p class="cwa-settings-tooltip">
             {{_('Matches with confidence scores above this threshold are automatically applied. Lower scores are queued for manual review. Higher values = fewer auto-matches but higher accuracy.')}}
           </p>
@@ -700,9 +700,9 @@
                  min="10" 
                  max="200" 
                  step="10"
-                 style="width: 100px; padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: #151e2680;"
+                 style="width: 100px; padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: var(--cwa-bg-sunken)80;"
                  {% if not hardcover_token_available %}disabled{% endif %}>
-          <small style="color: #bbbbbb; margin-left: 10px;">{{_('Range: 10-200 books per run (default: 50)')}}</small>
+          <small style="color: var(--cwa-ink-3); margin-left: 10px;">{{_('Range: 10-200 books per run (default: 50)')}}</small>
           <p class="cwa-settings-tooltip">
             {{_('Number of books to process in each scheduled run. Smaller batches reduce API load; larger batches process your library faster.')}}
           </p>
@@ -718,9 +718,9 @@
                  min="0" 
                  max="60" 
                  step="0.5"
-                 style="width: 100px; padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: #151e2680;"
+                 style="width: 100px; padding: 5px; border: 1px solid transparent; border-radius: 4px; background-color: var(--cwa-bg-sunken)80;"
                  {% if not hardcover_token_available %}disabled{% endif %}>
-          <small style="color: #bbbbbb; margin-left: 10px;">{{_('Range: 0-60 seconds (default: 5.0)')}}</small>
+          <small style="color: var(--cwa-ink-3); margin-left: 10px;">{{_('Range: 0-60 seconds (default: 5.0)')}}</small>
           <p class="cwa-settings-tooltip">
             {{_('Delay between API requests to Hardcover. Prevents rate limiting and protects your API key. Uses exponential backoff on errors.')}}
           </p>
@@ -738,9 +738,9 @@
         <h4 class="settings-section-header">{{_('Web UI Settings')}}</h4>
 
       {% if cwa_settings['cwa_update_notifications'] %}
-      <input type="checkbox" id="cwa_update_notifications" name="cwa_update_notifications" value="True" checked style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="Does NOT require restart for changes to take effect">
+      <input type="checkbox" id="cwa_update_notifications" name="cwa_update_notifications" value="True" checked data-toggle="tooltip" data-placement="right" title="Does NOT require restart for changes to take effect">
       {% else %}
-      <input type="checkbox" id="cwa_update_notifications" name="cwa_update_notifications" value="True" style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="Does NOT require restart for changes to take effect">
+      <input type="checkbox" id="cwa_update_notifications" name="cwa_update_notifications" value="True" data-toggle="tooltip" data-placement="right" title="Does NOT require restart for changes to take effect">
       {% endif %}
       <label for="cwa_update_notifications" style="padding-left: 10px;">{{_('Enable CWA Update Notifications')}}</label><br>
       <p class="cwa-settings-tooltip">
@@ -748,9 +748,9 @@
       </p>
 
       {% if cwa_settings['contribute_translations_notifications'] %}
-      <input type="checkbox" id="contribute_translations_notifications" name="contribute_translations_notifications" value="True" checked style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="Does NOT require restart for changes to take effect">
+      <input type="checkbox" id="contribute_translations_notifications" name="contribute_translations_notifications" value="True" checked data-toggle="tooltip" data-placement="right" title="Does NOT require restart for changes to take effect">
       {% else %}
-      <input type="checkbox" id="contribute_translations_notifications" name="contribute_translations_notifications" value="True" style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="Does NOT require restart for changes to take effect">
+      <input type="checkbox" id="contribute_translations_notifications" name="contribute_translations_notifications" value="True" data-toggle="tooltip" data-placement="right" title="Does NOT require restart for changes to take effect">
       {% endif %}
       <label for="contribute_translations_notifications" style="padding-left: 10px;">{{_('Enable Contribute Translations Notifications')}}</label><br>
       <p class="cwa-settings-tooltip">
@@ -758,9 +758,9 @@
       </p>
 
       {% if config['config_kobo_sync_magic_shelves'] %}
-      <input type="checkbox" id="config_kobo_sync_magic_shelves" name="config_kobo_sync_magic_shelves" value="True" checked style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="Requires Kobo Sync to be enabled in Basic Configuration">
+      <input type="checkbox" id="config_kobo_sync_magic_shelves" name="config_kobo_sync_magic_shelves" value="True" checked data-toggle="tooltip" data-placement="right" title="Requires Kobo Sync to be enabled in Basic Configuration">
       {% else %}
-      <input type="checkbox" id="config_kobo_sync_magic_shelves" name="config_kobo_sync_magic_shelves" value="True" style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="Requires Kobo Sync to be enabled in Basic Configuration">
+      <input type="checkbox" id="config_kobo_sync_magic_shelves" name="config_kobo_sync_magic_shelves" value="True" data-toggle="tooltip" data-placement="right" title="Requires Kobo Sync to be enabled in Basic Configuration">
       {% endif %}
       <label for="config_kobo_sync_magic_shelves" style="padding-left: 10px;">{{_('Sync Magic Shelves to Kobo')}}</label><br>
       <p class="cwa-settings-tooltip">
@@ -768,9 +768,9 @@
       </p>
 
       {% if cwa_settings['enable_mobile_blur'] %}
-      <input type="checkbox" id="enable_mobile_blur" name="enable_mobile_blur" value="True" checked style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="May impact performance on low-end mobile devices">
+      <input type="checkbox" id="enable_mobile_blur" name="enable_mobile_blur" value="True" checked data-toggle="tooltip" data-placement="right" title="May impact performance on low-end mobile devices">
       {% else %}
-      <input type="checkbox" id="enable_mobile_blur" name="enable_mobile_blur" value="True" style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="May impact performance on low-end mobile devices">
+      <input type="checkbox" id="enable_mobile_blur" name="enable_mobile_blur" value="True" data-toggle="tooltip" data-placement="right" title="May impact performance on low-end mobile devices">
       {% endif %}
       <label for="enable_mobile_blur" style="padding-left: 10px;">{{_('Enable Blurred Backgrounds on Mobile (&lt;768px)')}}</label><br>
       <p class="cwa-settings-tooltip">
@@ -782,9 +782,9 @@
       <h4 class="settings-section-header">{{_('Automatic Backup Settings')}}</h4>
 
       {% if cwa_settings['auto_backup_imports'] %}
-      <input type="checkbox" id="auto_backup_imports" name="auto_backup_imports" value="True" checked style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="If deactivated, imported files can only be found in your Calibre Library" >
+      <input type="checkbox" id="auto_backup_imports" name="auto_backup_imports" value="True" checked data-toggle="tooltip" data-placement="right" title="If deactivated, imported files can only be found in your Calibre Library" >
       {% else %}
-      <input type="checkbox" id="auto_backup_imports" name="auto_backup_imports" value="True" style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="If deactivated, imported files can only be found in your Calibre Library" >
+      <input type="checkbox" id="auto_backup_imports" name="auto_backup_imports" value="True" data-toggle="tooltip" data-placement="right" title="If deactivated, imported files can only be found in your Calibre Library" >
       {% endif %}
       <label for="auto_backup_imports" style="padding-left: 10px;">{{_('Enable CWA Import Auto-Backup')}}</label><br>
       <p class="cwa-settings-tooltip">
@@ -792,9 +792,9 @@
       </p>
 
       {% if cwa_settings['auto_backup_conversions'] %}
-      <input type="checkbox" id="auto_backup_conversions" name="auto_backup_conversions" value="True" checked style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="If deactivated, the originals of converted files will not be stored (except in the case of a failed conversion)">
+      <input type="checkbox" id="auto_backup_conversions" name="auto_backup_conversions" value="True" checked data-toggle="tooltip" data-placement="right" title="If deactivated, the originals of converted files will not be stored (except in the case of a failed conversion)">
       {% else %}
-      <input type="checkbox" id="auto_backup_conversions" name="auto_backup_conversions" value="True" style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="If deactivated, the originals of converted files will not be stored (except in the case of a failed conversion)">
+      <input type="checkbox" id="auto_backup_conversions" name="auto_backup_conversions" value="True" data-toggle="tooltip" data-placement="right" title="If deactivated, the originals of converted files will not be stored (except in the case of a failed conversion)">
       {% endif %}
       <label for="auto_backup_conversions" style="padding-left: 10px;">{{_('Enable CWA Conversion Auto-Backup')}}</label><br>
       <p class="cwa-settings-tooltip">
@@ -802,9 +802,9 @@
       </p>
 
       {% if cwa_settings['auto_backup_epub_fixes'] %}
-      <input type="checkbox" id="auto_backup_epub_fixes" name="auto_backup_epub_fixes" value="True" checked style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="If deactivated, the originals of EPUB's that have been fixed will not be stored (except in the case of a process failure)">
+      <input type="checkbox" id="auto_backup_epub_fixes" name="auto_backup_epub_fixes" value="True" checked data-toggle="tooltip" data-placement="right" title="If deactivated, the originals of EPUB's that have been fixed will not be stored (except in the case of a process failure)">
       {% else %}
-      <input type="checkbox" id="auto_backup_epub_fixes" name="auto_backup_epub_fixes" value="True" style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" title="If deactivated, the originals of EPUB's that have been fixed will not be stored (except in the case of a process failure)">
+      <input type="checkbox" id="auto_backup_epub_fixes" name="auto_backup_epub_fixes" value="True" data-toggle="tooltip" data-placement="right" title="If deactivated, the originals of EPUB's that have been fixed will not be stored (except in the case of a process failure)">
       {% endif %}
       <label for="auto_backup_epub_fixes" style="padding-left: 10px;">{{_('Enable CWA EPUB Fixer Auto-Backup')}}</label><br>
       <p class="cwa-settings-tooltip">
@@ -814,9 +814,9 @@
       <hr class="settings-divider">
 
       {% if cwa_settings['auto_zip_backups'] %}
-      <input type="checkbox" id="auto_zip_backups" name="auto_zip_backups" value="True" checked style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" data-html="true" title="If deactivated, backed up files will be left alone in their respective folders">
+      <input type="checkbox" id="auto_zip_backups" name="auto_zip_backups" value="True" checked data-toggle="tooltip" data-placement="right" data-html="true" title="If deactivated, backed up files will be left alone in their respective folders">
       {% else %}
-      <input type="checkbox" id="auto_zip_backups" name="auto_zip_backups" value="True" style="accent-color: var(--color-secondary);" data-toggle="tooltip" data-placement="right" data-html="true" title="If deactivated, backed up files will be left alone in their respective folders">
+      <input type="checkbox" id="auto_zip_backups" name="auto_zip_backups" value="True" data-toggle="tooltip" data-placement="right" data-html="true" title="If deactivated, backed up files will be left alone in their respective folders">
       {% endif %}
       <label for="auto_zip_backups" style="padding-left: 10px;">{{_('Enable CWA Auto-Zip Backups')}}</label><br>
       <p class="cwa-settings-tooltip">
@@ -907,7 +907,7 @@
       <h4 class="settings-section-header">{{_('CWA Auto-Ingest Automerge')}}</h4>
 
       <p class="cwa-settings-explanation settings-explanation">
-        {{_('Calibre can detect Duplicate Book Titles on Import and depending on the')}} <code style="color: var(--color-secondary); background-color: #4e5254;">{{_('automerge')}}</code>
+        {{_('Calibre can detect Duplicate Book Titles on Import and depending on the')}} <code style="color: var(--color-secondary); background-color: var(--cwa-bg-elevated);">{{_('automerge')}}</code>
         {{_('setting. It can be set to delete either instance of a duplicated book or keep both (default).')}}
       </p>
       <label for="auto_ingest_automerge"  class="settings-section-header" style="padding-right: 10px; margin-bottom: 16px !important; padding-bottom: 0px !important;">Choose how to handle duplicates:</label>
@@ -925,15 +925,15 @@
       <table style="width: -webkit-fill-available; margin-bottom: 2rem;">
         <tbody>
         <tr>
-            <td><code style="color: var(--color-secondary); background-color: #4e5254;">ignore</code></td>
+            <td><code style="color: var(--color-secondary); background-color: var(--cwa-bg-elevated);">ignore</code></td>
             <td>{{_('Discards duplicate import, keeps library copy')}}</td>
         </tr>
         <tr>
-            <td><code style="color: var(--color-secondary); background-color: #4e5254;">overwrite</code></td>
+            <td><code style="color: var(--color-secondary); background-color: var(--cwa-bg-elevated);">overwrite</code></td>
             <td>{{_('Overwrites library copy with newly imported file')}}</td>
         </tr>
         <tr>
-            <td><code style="color: var(--color-secondary); background-color: #4e5254;">new_record</code> (Default)</td>
+            <td><code style="color: var(--color-secondary); background-color: var(--cwa-bg-elevated);">new_record</code> (Default)</td>
             <td>{{_('Creates a duplicate record, keeping both copies')}}</td>
         </tr>
       </tbody></table>
@@ -1039,7 +1039,7 @@
         <input type="number" min="5" max="600" step="1" class="cwa-settings-input"
                name="duplicate_scan_debounce_seconds" id="duplicate_scan_debounce_seconds"
                value="{{ cwa_settings.get('duplicate_scan_debounce_seconds', 60) }}"
-               style="width: 120px; background: #151e2680; border: none; padding: 1rem; border-radius: 4px; margin-left: 1rem;">
+               style="width: 120px; background: var(--cwa-bg-sunken)80; border: none; padding: 1rem; border-radius: 4px; margin-left: 1rem;">
       </div>
       <div class="cwa-settings-tip" style="margin-top: 2rem;">
         <small class="cwa-settings-explanation" style="margin-top: 8px;">
@@ -1050,7 +1050,7 @@
       <div class="form-group" style="display: flex; justify-content: space-between; align-items: baseline; margin-top: 2rem;">
         <label for="duplicate_scan_cron" class="settings-section-header">{{_('Scheduled scans (cron expression)')}}</label>
         <input type="text" class="cwa-settings-input" name="duplicate_scan_cron" id="duplicate_scan_cron" placeholder="0 3 * * *"
-               value="{{ cwa_settings.get('duplicate_scan_cron', '') }}" style="width: 220px; background: #151e2680; border: none; padding: 1rem; border-radius: 4px; margin-left: 1rem;">
+               value="{{ cwa_settings.get('duplicate_scan_cron', '') }}" style="width: 220px; background: var(--cwa-bg-sunken)80; border: none; padding: 1rem; border-radius: 4px; margin-left: 1rem;">
       </div>
       <div class="cwa-settings-tip" style="margin-top: 1rem;">
         <small>
@@ -1165,11 +1165,11 @@
         <input type="checkbox" id="duplicate_auto_resolve_enabled" name="duplicate_auto_resolve_enabled" value="1" {% if cwa_settings['duplicate_auto_resolve_enabled'] %} checked {% endif %}>
         <label for="duplicate_auto_resolve_enabled" style="margin-left: 1rem;">{{_('Enable Automatic Duplicate Resolution')}} ⚠️</label>
       </div>
-      <p class="cwa-settings-tip" style="background: #e74c3c57; border-color: #e74c3c; font-size: small;">
+      <p class="cwa-settings-tip" style="background: var(--cwa-danger-soft); border-color: var(--cwa-danger); font-size: small;">
         <strong>{{_('Warning:')}}</strong> {{_('This will automatically delete books based on the strategy below. Original files will be backed up to')}} <code>/config/processed_books/</code>
       </p>
 
-      <div class="form-group" style="padding: 2rem 3rem 2rem 3rem; background: #151e2680;">
+      <div class="form-group" style="padding: 2rem 3rem 2rem 3rem; background: var(--cwa-bg-sunken)80;">
         <h4 for="duplicate_auto_resolve_strategy" class="settings-section-header">{{_('Auto-Resolution Strategy')}}</h4>
         <select class="form-control" id="duplicate_auto_resolve_strategy" name="duplicate_auto_resolve_strategy">
           <option value="newest" {% if cwa_settings.get('duplicate_auto_resolve_strategy', 'newest') == 'newest' %} selected {% endif %}>
@@ -1194,7 +1194,7 @@
         <p class="cwa-settings-explanation settings-explanation" style="margin-top: 2rem !important;">{{_('Choose which book to keep when duplicates are automatically resolved.')}}</p>
       </div>
 
-      <div class="form-group" style="padding: 2rem 3rem 2rem 3rem; background: #151e2680;">
+      <div class="form-group" style="padding: 2rem 3rem 2rem 3rem; background: var(--cwa-bg-sunken)80;">
         <h4 class="settings-section-header">{{_('Rate Limiting')}}</h4>
         <label for="duplicate_auto_resolve_cooldown_minutes">{{_('Cooldown Period (minutes)')}}</label>
         <input type="number" class="form-control" id="duplicate_auto_resolve_cooldown_minutes" 
@@ -1211,7 +1211,7 @@
     </div>
 
     <div class="settings-container">
-      <h4 class="settings-section-header">🤖 {{_('AI Metadata Audit & Enrichment')}}</h4>
+      <h4 class="settings-section-header"> {{_('AI Metadata Audit & Enrichment')}}</h4>
       <p class="cwa-settings-explanation settings-explanation">
         {{_('Batch-verify library metadata against book content with AI, fetch authoritative records, and enrich the library. Ambiguous cases go to a human review queue.')}}
       </p>
@@ -1278,8 +1278,9 @@
         <label for="ai_metadata_audit_verify_applied" style="margin-left: 1rem;">{{_('Confirm applied changes against book content')}}</label>
       </div>
       <div class="checkbox-wrapper" style="margin-bottom: 1rem;">
-        <input type="checkbox" id="ai_metadata_audit_include_cover" name="ai_metadata_audit_include_cover" value="1" disabled title="{{_('Cover download/apply is not implemented in v1')}}">
-        <label for="ai_metadata_audit_include_cover" style="margin-left: 1rem; color: #888;">{{_('Adopt covers (v2 — not implemented)')}}</label>
+        <input type="checkbox" id="ai_metadata_audit_include_cover" name="ai_metadata_audit_include_cover" value="1" {% if cwa_settings['ai_metadata_audit_include_cover'] %} checked {% endif %}>
+        <label for="ai_metadata_audit_include_cover" style="margin-left: 1rem;">{{_('Adopt covers')}}</label>
+        <p class="cwa-settings-tooltip">{{_('Downloads the chosen record\'s cover (size-capped, SSRF-protected) and applies it. Also enables reading the embedded cover with a vision model when identifying books with missing metadata.')}}</p>
       </div>
 
       <div class="form-group" style="display: flex; gap: 2rem; flex-wrap: wrap;">
@@ -1561,7 +1562,7 @@ document.addEventListener('DOMContentLoaded', function() {
       // Check if we actually have formats to display
       if (formatArray.length === 0) {
         console.error('No format priority data found');
-        container.innerHTML = '<li style="color: #e74c3c; padding: 12px;">No format data available. Please save settings to initialize.</li>';
+        container.innerHTML = '<li style="color: var(--cwa-danger); padding: 12px;">No format data available. Please save settings to initialize.</li>';
         return;
       }
       
@@ -1574,10 +1575,10 @@ document.addEventListener('DOMContentLoaded', function() {
         li.dataset.priority = item.priority;
         li.draggable = true;
         li.innerHTML = `
-          <div style="display: flex; align-items: center; padding: 6px; margin-bottom: 8px; background: #2a3441; border: 1px solid #444; border-radius: 6px; cursor: move; transition: all 0.2s; padding-left: 2rem;">
-            <span style="color: #ffc200; margin-right: 15px; font-size: 18px;">☰</span>
+          <div style="display: flex; align-items: center; padding: 6px; margin-bottom: 8px; background: var(--cwa-bg-elevated); border: 1px solid var(--cwa-border-strong); border-radius: 6px; cursor: move; transition: all 0.2s; padding-left: 2rem;">
+            <span style="color: var(--cwa-accent); margin-right: 15px; font-size: 18px;">☰</span>
             <span style="flex: 1; color: white; font-weight: 500;">${item.format}</span>
-            <span style="color: #4CAF50; font-size: 13px; padding: 4px 8px; background: rgba(76, 160, 80, 0.1); border-radius: 4px;">Priority: ${item.priority}</span>
+            <span style="color: var(--cwa-success); font-size: 13px; padding: 4px 8px; background: var(--cwa-success-soft); border-radius: 4px;">Priority: ${item.priority}</span>
           </div>
         `;
         container.appendChild(li);
@@ -1587,7 +1588,7 @@ document.addEventListener('DOMContentLoaded', function() {
     } catch (e) {
       console.error('Error initializing format priority list:', e);
       console.error('Hidden input value:', hiddenInput ? hiddenInput.value : 'not found');
-      container.innerHTML = '<li style="color: #e74c3c; padding: 12px;">Error loading format priority: ' + e.message + '</li>';
+      container.innerHTML = '<li style="color: var(--cwa-danger); padding: 12px;">Error loading format priority: ' + e.message + '</li>';
     }
   }
   

@@ -62,7 +62,7 @@
       <div class="form-group">
         <label for="config_theme">{{_('Default Theme')}}</label>
         <select name="config_theme" id="config_theme" class="form-control">
-          <option value="1" selected>{{ _("caliBlur! Dark Theme") }}</option>
+          <option value="1" selected>{{ _("Library Dark (default)") }}</option>
         </select>
         <p class="settings-explanation">{{_('Default theme for new users and anonymous browsing. Users can select their own preferred theme in their profile.')}}</p>
       </div>
@@ -107,8 +107,8 @@
       <h4 class="settings-section-header">{{_('Default Settings for New Users')}}</h4>
       <p class="settings-explanation">{{_('These settings will be applied to all newly created user accounts.')}}</p>
       
-      <h5 style="color: #ffc200; margin-top: 25px; margin-bottom: 15px;">{{_('Permissions')}}</h5>
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; background: #202c34a3; padding: 2rem; border-radius: 4px;">
+      <h5 class="config-accent-title">{{_('Permissions')}}</h5>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px;  padding: 2rem; border-radius: 4px;">
         <div>
           <input type="checkbox" name="admin_role" id="admin_role" {% if conf.role_admin() %}checked{% endif %} style="accent-color: var(--color-secondary);">
           <label for="admin_role">{{_('Admin User')}}</label>
@@ -162,7 +162,7 @@
         </div>
       </div>
       
-      <h5 style="color: #ffc200; margin-top: 25px; margin-bottom: 15px;">{{_('Language & Display')}}</h5>
+      <h5 class="config-accent-title">{{_('Language & Display')}}</h5>
       <div class="form-group">
         <label for="config_default_locale">{{_('Default Language')}}</label>
         <select name="config_default_locale" id="config_default_locale" class="form-control">
@@ -190,7 +190,7 @@
       <h4 class="settings-section-header">{{_('Default Visibilities for New Users')}}</h4>
       <p class="settings-explanation">{{_('Choose which sidebar sections are visible by default for new users.')}}</p>
       
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-top: 20px; background: #202c34a3; padding: 2rem; border-radius: 4px;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-top: 20px; background: var(--cwa-bg-raised); padding: 2rem; border-radius: 4px;">
         {% for element in sidebar %}
           {% if element['config_show'] %}
           <div>
@@ -206,7 +206,7 @@
       </div>
       
       {% if not simple %}
-      <div style="margin-top: 25px; padding-top: 20px; border-top: 1px solid #5c6b74;">
+      <div style="margin-top: 25px; padding-top: 20px; border-top: 1px solid var(--cwa-border);">
         <a href="#" id="get_tags" data-id="0" class="btn btn-default" data-toggle="modal" data-target="#restrictModal">{{_('Add Allowed/Denied Tags')}}</a>
         <a href="#" id="get_column_values" data-id="0" class="btn btn-default" data-toggle="modal" data-target="#restrictModal" style="margin-left: 10px;">{{_('Add Allowed/Denied custom column values')}}</a>
       </div>

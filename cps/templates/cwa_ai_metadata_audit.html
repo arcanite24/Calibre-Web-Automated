@@ -5,10 +5,10 @@
   <h2>{{title}}</h2>
   <div>
     <div style="display: flex; justify-content: space-between; align-items: center;">
-      <h3 style="color: whitesmoke; margin-top: 0px !important; margin-bottom: 1rem;">{{_('AI Metadata Audit & Enrichment')}}</h3>
+      <h3 style="color: var(--cwa-ink); margin-top: 0px !important; margin-bottom: 1rem;">{{_('AI Metadata Audit & Enrichment')}}</h3>
       <div>
-        <a class="btn btn-default" href="{{ url_for('ai_metadata_audit.review_queue') }}" style="background-color: #334148; vertical-align: top; float: right;">
-          {{_('Review Queue')}} {% if pending_count %}<span class="badge" style="background-color: #f8be03; color: #111;">{{pending_count}}</span>{% endif %}
+        <a class="btn btn-default" href="{{ url_for('ai_metadata_audit.review_queue') }}" style="background-color: var(--cwa-bg-elevated); vertical-align: top; float: right;">
+          {{_('Review Queue')}} {% if pending_count %}<span class="badge" style="background-color: var(--cwa-accent); color: var(--cwa-accent-ink);">{{pending_count}}</span>{% endif %}
         </a>
       </div>
     </div>
@@ -19,15 +19,15 @@
 
     {% if active_run %}
     <div id="run-status" class="well" style="background-color: rgba(26, 32, 39, 0.6);">
-      <h4 style="color: #f8be03;">{{_('Run in progress')}} #{{active_run.id}}</h4>
+      <h4 style="color: var(--cwa-accent);">{{_('Run in progress')}} #{{active_run.id}}</h4>
       <div id="phase-indicator" style="margin-bottom: 8px;">
         <span id="phase-label" class="label label-primary">{{_('Auditing…')}}</span>
       </div>
       <div class="progress" style="height: 22px;">
         <div id="audit-progress" class="progress-bar progress-bar-success" role="progressbar" style="width: 0%"></div>
       </div>
-      <p id="run-counters" style="font-size: small; color: whitesmoke;"></p>
-      <p id="current-book" style="font-size: small; color: whitesmoke;"></p>
+      <p id="run-counters" style="font-size: small; color: var(--cwa-ink);"></p>
+      <p id="current-book" style="font-size: small; color: var(--cwa-ink);"></p>
       <button id="cancel-btn" class="btn btn-default" style="width: 120px;">{{_('Cancel')}}</button>
     </div>
     {% else %}
@@ -64,10 +64,10 @@
             <label for="batch-input">{{_('Batch size (0 = all books, oldest first)')}}</label>
             <input type="number" id="batch-input" name="batch_size" class="form-control" min="0" max="10000" value="{{settings.get('ai_metadata_audit_batch_size', 100)}}">
           </div>
-          <p id="estimate-line" style="font-size: small; color: whitesmoke;">
+          <p id="estimate-line" style="font-size: small; color: var(--cwa-ink);">
             {% if estimate_count is not none %}
               {{_('Estimated candidates')}}: <b>{{estimate_count}}</b> · {{_('rough duration at current rate limit')}}: <b>{% if estimate_seconds < 3600 %}{{'%d min' % (estimate_seconds / 60)}}{% else %}{{'%.1f h' % (estimate_seconds / 3600)}}{% endif %}</b> · {{_('up to 3 AI calls per book')}}
-              {% if estimate_seconds > 7200 %}<br><span style="color: #f8be03;">{{_('This will take a long time. Consider a batch cap.')}}</span>{% endif %}
+              {% if estimate_seconds > 7200 %}<br><span style="color: var(--cwa-accent);">{{_('This will take a long time. Consider a batch cap.')}}</span>{% endif %}
             {% else %}{{_('Estimate unavailable (library not loaded).')}}{% endif %}
           </p>
           <div>
@@ -78,7 +78,7 @@
             {% endif %}
             <button type="button" id="reset-stale-btn" class="btn btn-default" style="float: right;">{{_('Reset stuck runs')}}</button>
           </div>
-          <p id="start-error" style="color: #f8be03; display: none; margin-top: 8px;"></p>
+          <p id="start-error" style="color: var(--cwa-accent); display: none; margin-top: 8px;"></p>
         </form>
       </div>
       <div class="col-md-6">
@@ -100,7 +100,7 @@
               <td>{{run.mode}}</td>
               <td>
                 <span class="label label-{{'success' if run.status == 'success' else ('danger' if run.status in ('failed',) else ('warning' if run.status == 'running' else 'default'))}}">{{run.status}}</span>
-                {% if run.error_message %}<br><span style="color: #f8be03; font-size: x-small;">{{run.error_message[:120]}}</span>{% endif %}
+                {% if run.error_message %}<br><span style="color: var(--cwa-accent); font-size: x-small;">{{run.error_message[:120]}}</span>{% endif %}
               </td>
               <td>{{run.books_processed}}</td>
               <td>{{run.issues_found}}</td>
@@ -124,7 +124,7 @@
       </div>
     </div>
 
-    <div style="margin-top: 12px; font-size: xx-small; color: whitesmoke;">
+    <div style="margin-top: 12px; font-size: xx-small; color: var(--cwa-ink);">
       <h5>{{_('Configuration')}}</h5>
       <p>
         {{_('Enabled')}}: <b>{{'Yes' if settings.get('ai_metadata_audit_enabled') else 'No'}}</b> ·

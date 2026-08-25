@@ -5,278 +5,191 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/query-builder.default.min.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/query_builder.css') }}">
 <style>
-/* Icon Picker Styles - Dark Theme Compatible */
-.icon-picker-container {
-    margin-top: 10px;
-}
+/* Magic shelf editor — theme-token styling (craft floor: no side-tab
+   borders, no hardcoded darks/whites, Bootstrap .btn-group intact) */
+
+/* Icon Picker */
+.icon-picker-container { margin-top: var(--cwa-space-2); }
 .icon-picker-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
-    gap: 8px;
+    gap: var(--cwa-space-2);
     max-height: 300px;
     overflow-y: auto;
-    padding: 10px;
-    border: 1px solid #3e444c;
-    border-radius: 4px;
-    background: #292d32;
+    padding: var(--cwa-space-2);
+    border: 1px solid var(--cwa-border-strong);
+    border-radius: var(--cwa-r-sm);
+    background: var(--cwa-bg-elevated);
 }
 .icon-option {
     display: flex;
     align-items: center;
     justify-content: center;
     height: 45px;
-    border: 2px solid #3e444c;
-    border-radius: 4px;
+    border: 2px solid var(--cwa-border-strong);
+    border-radius: var(--cwa-r-sm);
     cursor: pointer;
-    transition: all 0.2s;
-    background: #21252b;
+    transition: all var(--cwa-dur) var(--cwa-ease);
+    background: var(--cwa-bg-raised);
     font-size: 28px;
 }
 .icon-option:hover {
-    border-color: #428bca;
-    background: #2c3e50;
+    border-color: var(--cwa-info);
+    background: var(--cwa-bg-hover);
     transform: scale(1.05);
 }
 .icon-option.selected {
-    border-color: #cc7b19;
-    background: #3d3020;
+    border-color: var(--cwa-accent);
+    background: var(--cwa-accent-soft);
 }
+.icon-search { margin-bottom: var(--cwa-space-2); }
 
-.icon-search {
-    margin-bottom: 10px;
-}
-
-/* Preview Results Styles */
+/* Preview Results */
 .preview-results {
-    margin-top: 15px;
-    padding: 15px;
-    border-radius: 4px;
+    margin-top: var(--cwa-space-3);
+    padding: var(--cwa-space-3);
+    border-radius: var(--cwa-r-sm);
     display: none;
 }
 .preview-results.success {
-    background: #1e3a28;
-    border: 1px solid #2d5a3d;
-    color: #90ee90;
+    background: var(--cwa-success-soft);
+    border: 1px solid rgba(76, 175, 125, 0.35);
+    color: var(--cwa-success);
 }
 .preview-results.error {
-    background: #3a1e1e;
-    border: 1px solid #5a2d2d;
-    color: #ff9090;
+    background: var(--cwa-danger-soft);
+    border: 1px solid rgba(224, 93, 93, 0.35);
+    color: var(--cwa-danger);
 }
 
-/* Date Format Help Tooltips */
+/* Date Format Help */
 .date-format-help {
-    margin-top: 5px;
-    padding: 8px 12px;
-    background: #21252b;
-    border: 1px solid #3e444c;
-    border-radius: 4px;
-    color: #90b8e0;
-    font-size: 12px;
+    margin-top: var(--cwa-space-2);
+    padding: var(--cwa-space-2) var(--cwa-space-3);
+    background: var(--cwa-bg-elevated);
+    border: 1px solid var(--cwa-border-strong);
+    border-radius: var(--cwa-r-sm);
+    color: var(--cwa-info);
+    font-size: var(--cwa-text-xs);
     display: none;
 }
 .date-format-help.warning {
-    background: #3a2e1e;
-    border-color: #5a4d2d;
-    color: #ffcc66;
+    background: var(--cwa-warning-soft);
+    border-color: rgba(230, 162, 60, 0.35);
+    color: var(--cwa-warning);
 }
-.preview-book-list {
-    list-style: none;
-    padding-left: 0;
-    margin-top: 10px;
-}
+.preview-book-list { list-style: none; padding-left: 0; margin-top: var(--cwa-space-2); }
 .preview-book-list li {
     padding: 5px 0;
-    border-bottom: 1px solid #3e444c;
-    color: #e8e8e8;
+    border-bottom: 1px solid var(--cwa-border);
+    color: var(--cwa-ink-2);
 }
-.preview-book-list li:last-child {
-    border-bottom: none;
-}
-/* Mobile Responsive */
-@media (max-width: 767px) {
-    .icon-picker-grid {
-        grid-template-columns: repeat(auto-fill, minmax(45px, 1fr));
-        gap: 5px;
-    }
-    .icon-option {
-        height: 40px;
-    }
-    .icon-option i {
-        font-size: 20px;
-    }
-}
-/* Help Panel Styles - Dark Theme */
-.help-panel .panel-body {
-    background: #292d32;
-    color: #e8e8e8;
-}
+.preview-book-list li:last-child { border-bottom: none; }
+
+/* Help Panel */
+.help-panel .panel-body { background: var(--cwa-bg-elevated); color: var(--cwa-ink-2); }
 .help-panel .panel-heading {
     cursor: pointer;
     user-select: none;
-    background: #21252b;
-    border-bottom: 1px solid #3e444c;
+    background: var(--cwa-bg-raised);
+    border-bottom: 1px solid var(--cwa-border);
 }
-.help-panel .panel-heading:hover {
-    background: #2c3137;
-}
-.help-panel .panel-title {
-    color: #e8e8e8;
-}
-.help-content {
-    margin-top: 15px;
-    color: #e8e8e8;
-}
-.help-content p, .help-content ul, .help-content li {
-    color: #e8e8e8;
-}
+.help-panel .panel-heading:hover { background: var(--cwa-bg-hover); }
+.help-panel .panel-title { color: var(--cwa-ink); }
+.help-content { margin-top: var(--cwa-space-3); color: var(--cwa-ink-2); }
+.help-content p, .help-content ul, .help-content li { color: var(--cwa-ink-2); }
 .help-example {
-    background: #21252b;
-    padding: 10px;
-    border-left: 3px solid #cc7b19;
-    margin: 10px 0;
-    color: #e8e8e8;
+    background: var(--cwa-bg-elevated);
+    padding: var(--cwa-space-2);
+    border-radius: var(--cwa-r-sm);
+    margin: var(--cwa-space-2) 0;
+    color: var(--cwa-ink-2);
 }
 .help-example code {
-    background: #1a1d21;
-    color: #cc7b19;
+    background: var(--cwa-bg-sunken);
+    color: var(--cwa-accent);
     padding: 2px 6px;
-    border-radius: 3px;
+    border-radius: var(--cwa-r-sm);
 }
-/* Override form control backgrounds for dark theme */
-#magic-shelf-form .form-control {
-    background-color: #292d32 !important;
-    border: 1px solid #3e444c !important;
-    color: #e8e8e8 !important;
-}
-#magic-shelf-form .form-control:focus {
-    background-color: #21252b;
-    border-color: #428bca;
-    color: #e8e8e8;
-}
-#magic-shelf-form label {
-    color: #e8e8e8;
-}
-#magic-shelf-form .text-muted {
-    color: #8b949e !important;
-}
-/* Query Builder dark theme overrides */
-.query-builder {
-    background: #292d32 !important;
-}
+
+/* Form controls inside the editor — theme provides base styles */
+#magic-shelf-form label { color: var(--cwa-ink-2); }
+#magic-shelf-form .text-muted { color: var(--cwa-ink-3) !important; }
+
+/* Query Builder dark theme overrides — token-based */
+.query-builder { background: var(--cwa-bg-raised) !important; }
 .query-builder .rules-group-container {
-    background: #21252b !important;
-    border-color: #3e444c !important;
+    background: var(--cwa-bg-elevated) !important;
+    border-color: var(--cwa-border) !important;
+    padding: var(--cwa-space-5);
 }
 .query-builder .rule-container {
-    background: #292d32 !important;
-    border-color: #3e444c !important;
+    background: var(--cwa-bg-raised) !important;
+    border-color: var(--cwa-border) !important;
 }
 .query-builder select,
 .query-builder input[type="text"],
 .query-builder input[type="number"],
 .query-builder input[type="date"] {
-    background: #21252b !important;
-    border-color: #3e444c !important;
-    color: #e8e8e8 !important;
-}
-/* Alert styles for dark theme */
-.alert-info {
-    background-color: #1e3a5f !important;
-    border-color: #2d5a8f !important;
-    color: #9ec9ff !important;
-}
-.alert-info .btn {
-    color: #fff;
+    background: var(--cwa-bg-sunken) !important;
+    border-color: var(--cwa-border-strong) !important;
+    color: var(--cwa-ink) !important;
 }
 
-.panel.panel-default {
-    background: #22272b9e;
-    border-color: #292d32;
-}
-
-div.help-panel > .panel-body {
-    padding: 0px;
-}
-
-.help-content {
-    padding: 4rem;
-    padding-top: 1rem;
-}
-
+.panel.panel-default { background: var(--cwa-bg-raised); border-color: var(--cwa-border); }
+div.help-panel > .panel-body { padding: 0; }
+.help-content { padding: var(--cwa-space-6); padding-top: var(--cwa-space-4); }
 .system-template-notice {
-    padding: 1rem;
-    margin-bottom: 1rem;
-    background: #cc7b197a;
-    padding-left: 2rem;
-    border-left: 4px solid #cc7b19;
+    padding: var(--cwa-space-3) var(--cwa-space-4);
+    margin-bottom: var(--cwa-space-4);
+    background: var(--cwa-accent-soft);
+    border-radius: var(--cwa-r-sm);
 }
+.space { padding: 5px; }
 
-.query-builder .rules-group-container {
-    padding: 2rem;
-}
-
-.space {
-    padding: 5px;
-}
-
-.btn-group {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: 1rem;
-    flex-direction: row;
-}
-
+/* query-builder rule rows — keep Bootstrap .btn-group semantics */
 .rule-value-container {
     display: flex !important;
-    gap: 2rem;
+    gap: var(--cwa-space-4);
     flex-direction: row;
-    padding: 1rem;
-    padding-inline: 2rem !important;
-    background: #202429;
-    border-radius: 4px;
+    padding: var(--cwa-space-3);
+    background: var(--cwa-bg-sunken);
+    border-radius: var(--cwa-r-sm);
     flex-wrap: wrap;
 }
-
 .rule-value-container > label {
     display: flex !important;
     gap: 0.75rem;
     flex-direction: row;
     align-items: flex-start;
     width: fit-content;
-    background: #292d32;
-    padding: 0.5rem;
-    padding-inline: 1rem;
+    background: var(--cwa-bg-elevated);
+    padding: var(--cwa-space-2);
+    padding-inline: var(--cwa-space-4);
+    border-radius: var(--cwa-r-sm);
 }
 
-/* Date format hint styling - matches preview results box */
+/* Date format hint */
 .date-format-hint {
     display: none;
-    margin-top: 1rem;
-    padding: 1rem 1.5rem;
-    background: #1a1d21;
-    border: 1px solid #3a3d41;
-    border-radius: 4px;
-    border-left: 4px solid #5bc0de;
+    margin-top: var(--cwa-space-4);
+    padding: var(--cwa-space-3) var(--cwa-space-5);
+    background: var(--cwa-bg-sunken);
+    border: 1px solid var(--cwa-border);
+    border-radius: var(--cwa-r-sm);
 }
+.date-format-hint .hint-icon { color: var(--cwa-info); margin-right: 0.5rem; }
+.date-format-hint .hint-format { color: var(--cwa-accent); font-weight: bold; }
+.date-format-hint.show { display: block; }
 
-.date-format-hint .hint-icon {
-    color: #5bc0de;
-    margin-right: 0.5rem;
+@media (max-width: 767px) {
+    .icon-picker-grid {
+        grid-template-columns: repeat(auto-fill, minmax(45px, 1fr));
+        gap: 5px;
+    }
+    .icon-option { height: 40px; }
+    .icon-option i { font-size: 20px; }
 }
-
-.date-format-hint .hint-format {
-    color: #cc7b19;
-    font-weight: bold;
-}
-
-.date-format-hint.show {
-    display: block;
-    border-radius: 4px;
-    border: 1px solid #3e444c;
-}
-
 </style>
 {% endblock %}
 
@@ -356,12 +269,11 @@ div.help-panel > .panel-body {
                         </label>
 
                         <input type="text" 
-                               class="form-control" 
+                               class="form-control shelf-icon-input" 
                                id="shelf-icon" 
                                value="{{ shelf.icon if shelf else '🪄' }}"
                                placeholder="🪄"
-                               maxlength="10"
-                               style="font-size: 24px; width: 100px;">
+                               maxlength="10">
                         <small class="form-text text-muted">
                             Type your own emoji or select from the quick-pick options below
                         </small>
@@ -383,9 +295,9 @@ div.help-panel > .panel-body {
                     </div>
 
                     <!-- Kobo Sync Checkbox -->
-                    <div class="form-group" style="background: #21252b; padding: 2rem; padding-inline: 4rem; border-radius: 4px;">
+                    <div class="form-group shelf-toggle-group">
                         <label>
-                            <input style="margin-right: 2rem !important;" type="checkbox" id="shelf-kobo-sync" {{ 'checked' if shelf and shelf.kobo_sync else '' }}>
+                            <input type="checkbox" id="shelf-kobo-sync" {{ 'checked' if shelf and shelf.kobo_sync else '' }}>
                             Enable Kobo sync (shelf appears on Kobo devices)
                         </label>
                         <small class="form-text text-muted">Only works if Kobo integration is enabled</small>
@@ -393,9 +305,9 @@ div.help-panel > .panel-body {
 
                     <!-- Public Shelf Checkbox (only for custom shelves with permission) -->
                     {% if current_user.role_edit_shelfs() and not (shelf and shelf.is_system) %}
-                    <div class="form-group" style="background: #21252b; padding: 2rem; padding-inline: 4rem; border-radius: 4px;">
+                    <div class="form-group shelf-toggle-group">
                         <label>
-                            <input style="margin-right: 2rem !important;" type="checkbox" id="shelf-is-public" {{ 'checked' if shelf and shelf.is_public == 1 else '' }}>
+                            <input type="checkbox" id="shelf-is-public" {{ 'checked' if shelf and shelf.is_public == 1 else '' }}>
                             {{_('Share with Everyone (Public)')}}
                         </label>
                         <small class="form-text text-muted">
@@ -698,7 +610,7 @@ $(function() {
                     if (value && !isValidDate(value)) {
                         $(this).css('border-color', '#d9534f');
                         if (!$(this).next('.date-error').length) {
-                            $(this).after('<div class="date-error" style="color: #d9534f; font-size: 12px; margin-top: 4px;">Invalid format. Use YYYY-MM-DD (e.g., 2024-01-15)</div>');
+                            $(this).after('<div class="date-error">Invalid format. Use YYYY-MM-DD (e.g., 2024-01-15)</div>');
                         }
                     } else {
                         $(this).css('border-color', '');

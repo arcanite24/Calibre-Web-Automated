@@ -71,15 +71,15 @@
 /* Indented form groups for sub-settings */
 .intend-form {
     margin-left: 20px;
-    border-left: 3px solid #ddd;
     padding-left: 15px;
+    border-left: 1px solid var(--cwa-border);
 }
 
 /* Data-related sections styling */
 [data-related] {
     margin-left: 20px;
-    border-left: 3px solid #cc7b19;
     padding-left: 15px;
+    border-left: 1px solid var(--cwa-accent-border);
 }
 
 /* Save/Cancel buttons */
@@ -87,17 +87,11 @@
     text-align: center;
     padding: 20px 0;
 }
-
-.btn {
-    margin: 0 10px;
-    padding: 10px 20px;
-    font-size: 14px;
-}
 </style>
 {% endblock %}
 {% block body %}
 <div class="discover">
-  <h2 style="font-size: 15px;">{{title}}</h2>
+  <h2 class="config-page-title">{{title}}</h2>
 <form role="form" method="POST" autocomplete="off">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
@@ -388,7 +382,7 @@
       {% endif %}
       {% if feature_support['oauth'] %}
         <div data-related="login-settings-2">
-          <p class="text-danger" style="margin-top: 2rem; background: #ffe9ec; padding: 1rem; border-left: 4px solid #a94442; padding-inline: 2rem; margin-bottom: 2rem;">
+          <p class="text-danger config-danger-note">
             <strong>{{_('Important:')}}</strong> {{_('OAuth authentication requires this server to be accessed via HTTPS. If you are using HTTP, login will fail.')}}
           </p>
           {% set generic = provider | selectattr('provider_name', 'equalto', 'generic') | first %}
@@ -414,7 +408,7 @@
           </div>
 
           <!-- Manual Endpoint Configuration (hidden by default) -->
-          <div data-related="oauth_manual_urls_settings" style="margin-left: 20px; border-left: 3px solid #ddd; padding-left: 15px;">
+          <div data-related="oauth_manual_urls_settings" class="config-indent-group">
             <h5>{{_('Manual Endpoint Configuration')}}</h5>
             
             <div class="form-group">

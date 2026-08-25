@@ -63,7 +63,7 @@
   
   .profile-title-section h2 {
     margin: 0;
-    color: #ffc200;
+    color: var(--cwa-accent);
   }
   
   .profile-subtitle {
@@ -129,7 +129,7 @@
   }
 
   .opds-order-drag-handle {
-    color: #ffc200;
+    color: var(--cwa-accent);
     margin-right: 12px;
     font-size: 18px;
     user-select: none;
@@ -271,7 +271,7 @@
       <div class="form-group">
         <label for="theme">{{ _('Theme') }}</label>
         <select name="theme" id="theme" class="form-control">
-          <option value="1" selected>caliBlur (Dark)</option>
+          <option value="1" selected>Library Dark (default)</option>
         </select>
       </div>
     </div>
@@ -330,7 +330,7 @@
         </div>
         {% if kobo_support and not content.role_anonymous() and not simple %}
         <div style="margin-top: 20px;
-                    background: #202c34a3;
+                    background: var(--cwa-bg-raised);
                     padding: 2rem;">
           <input type="checkbox" name="kobo_only_shelves_sync" id="kobo_only_shelves_sync" {% if content.kobo_only_shelves_sync %}checked{% endif %} style="accent-color: var(--color-secondary);">
           <label for="kobo_only_shelves_sync">{{_('Sync only books in selected shelves with Kobo')}}</label>
@@ -350,7 +350,7 @@
                   grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
                   gap: 12px;
                   margin-top: 20px;
-                  background: #202c34a3;
+                  background: var(--cwa-bg-raised);
                   padding: 2rem;">
         {% for element in sidebar %}
           {% if element['config_show'] %}
@@ -367,7 +367,7 @@
       </div>
       
       {% if ( current_user and current_user.role_admin() and not new_user ) and not simple %}
-      <div style="margin-top: 25px; padding-top: 20px; border-top: 1px solid #5c6b74;">
+      <div style="margin-top: 25px; padding-top: 20px; border-top: 1px solid var(--cwa-border);">
         <a href="#" id="get_user_tags" class="btn btn-default" data-id="{{content.id}}" data-toggle="modal" data-target="#restrictModal">{{_('Add Allowed/Denied Tags')}}</a>
         <a href="#" id="get_user_column_values" data-id="{{content.id}}" class="btn btn-default" data-toggle="modal" data-target="#restrictModal" style="margin-left: 10px;">{{_('Add allowed/Denied Custom Column Values')}}</a>
       </div>
@@ -386,7 +386,7 @@
       </div>
       <div class="cwa-settings-tip" style="margin-top: 1.5rem;">
         <small class="settings-explanation">
-          💡 <strong>{{_('Tip')}}:</strong> {{_('Drag to reorder OPDS root entries. Missing entries are appended automatically.') }}
+          <strong>{{_('Tip')}}:</strong> {{_('Drag to reorder OPDS root entries. Missing entries are appended automatically.') }}
         </small>
       </div>
     </div>
@@ -487,7 +487,7 @@
       </div>
       <div class="cwa-settings-tip" style="margin-top: 1.5rem;">
         <small class="settings-explanation">
-          💡 <strong>{{_('Tip')}}:</strong> {{_('Manual order is used only when the order mode is set to Manual.') }}
+          <strong>{{_('Tip')}}:</strong> {{_('Manual order is used only when the order mode is set to Manual.') }}
         </small>
       </div>
     </div>
@@ -498,13 +498,13 @@
       
       {% if system_shelf_templates|length > 0 %}
       <div style="margin-top: 20px; margin-bottom: 20px;">
-        <strong style="color: #ffc200;">{{_('Default System Shelves:')}}</strong>
+        <strong style="color: var(--cwa-accent);">{{_('Default System Shelves:')}}</strong>
       </div>
       <div style="display: grid;
                   grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
                   gap: 8px;
                   margin-left: 10px;
-                  background: #202c34a3;
+                  background: var(--cwa-bg-raised);
                   padding: 2rem;">
         {% for key, template in system_shelf_templates.items() %}
         <div>
@@ -522,13 +522,13 @@
       {% set all_public_shelves = visible_public_shelves + hidden_custom_shelves %}
       {% if all_public_shelves|length > 0 %}
       <div style="margin-top: 30px; margin-bottom: 20px;">
-        <strong style="color: #ffc200;">{{_('Public Shelves:')}}</strong>
+        <strong style="color: var(--cwa-accent);">{{_('Public Shelves:')}}</strong>
       </div>
       <div style="display: grid;
                   grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
                   gap: 8px;
                   margin-left: 10px;
-                  background: #202c34a3;
+                  background: var(--cwa-bg-raised);
                   padding: 2rem;
                   margin-bottom: 2rem;">
         {% for shelf in all_public_shelves %}
@@ -538,14 +538,14 @@
                  id="show_custom_shelf_{{ shelf.id }}"
                  {% if shelf.id not in hidden_custom_shelf_ids %}checked{% endif %}
                  style="accent-color: var(--color-secondary);">
-          <label for="show_custom_shelf_{{ shelf.id }}">{{ shelf.icon }} {{ shelf.name }} <small style="color: #888;">(by {{ shelf.user.name }})</small></label>
+          <label for="show_custom_shelf_{{ shelf.id }}">{{ shelf.icon }} {{ shelf.name }} <small style="color: var(--cwa-ink-3);">(by {{ shelf.user.name }})</small></label>
         </div>
         {% endfor %}
       </div>
       {% endif %}
       
       {% if system_shelf_templates|length > 0 or all_public_shelves|length > 0 %}
-      <div class="settings-disclaimer" style="margin-top: 25px !important; padding-top: 20px; border-top: 1px solid #5c6b74;">
+      <div class="settings-disclaimer" style="margin-top: 25px !important; padding-top: 20px; border-top: 1px solid var(--cwa-border);">
         {% if system_shelf_templates|length > 0 %}
         {{_('%(visible)s of %(total)s default shelves visible', visible=(system_shelf_templates|length - hidden_shelf_templates|length), total=system_shelf_templates|length)}}
         {% endif %}

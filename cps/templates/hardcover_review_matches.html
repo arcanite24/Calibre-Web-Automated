@@ -6,7 +6,7 @@
     padding: 2.5rem;
     border-radius: 8px;
     margin-bottom: 2rem;
-    border: 1px solid #3a4451;
+    border: 1px solid var(--cwa-border-strong);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
   }
   
@@ -20,12 +20,12 @@
     font-size: 2em;
     font-weight: bold;
     margin: 0 0 0.5rem 0;
-    color: #fff;
+    color: var(--cwa-ink);
   }
   
   .status-hero-message {
     font-size: 1.15em;
-    color: #bbb;
+    color: var(--cwa-ink-2);
     margin: 0;
     line-height: 1.5;
   }
@@ -48,7 +48,7 @@
 {% block body %}
 <div class="discover hardcover-review-page">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <h2>{{_('Hardcover Match Review 🔖')}}</h2>
+  <h2>{{_('Hardcover Match Review')}}</h2>
   
   <div class="row" style="margin-top: 20px;">
     <div class="col-sm-12">
@@ -70,9 +70,9 @@
       </div>
     
     <div class="settings-container" style="max-width: 140rem;">
-      <h3 style="margin-top: 30px; margin-bottom: 20px;">🔖 {{_('Pending Matches')}}</h3>
+      <h3 style="margin-top: 30px; margin-bottom: 20px;">{{_('Pending Matches')}}</h3>
 
-      <p class="lead" style="margin: 30px 0 20px 0; color: #bbb; text-align: left;">
+      <p class="lead" style="margin: 30px 0 20px 0; color: var(--cwa-ink-2); text-align: left;">
         {{_('Review and approve ambiguous Hardcover ID matches for your books. High-confidence matches are applied automatically; these require manual verification.')}}
       </p>
 
@@ -84,23 +84,23 @@
       
       {% for match in matches %}
       <div style="margin-bottom: 30px;" id="match-card-{{match.id}}">
-        <div style="background-color: rgba(42, 52, 65, 0.6); padding: 20px; border-radius: 8px; border: 1px solid #3a4451;">
-          <div style="border-bottom: 1px solid #3a4451; padding-bottom: 15px; margin-bottom: 20px;">
-            <h4 style="margin: 0; color: #fff; font-size: 1.3em;">
+        <div style="background-color: var(--cwa-bg-raised); padding: 20px; border-radius: 8px; border: 1px solid var(--cwa-border-strong);">
+          <div style="border-bottom: 1px solid var(--cwa-border); padding-bottom: 15px; margin-bottom: 20px;">
+            <h4 style="margin: 0; color: var(--cwa-ink); font-size: 1.3em;">
               📚 {{match.book_title}}
-              <small style="color: #aaa; font-size: 0.65em; margin-left: 10px;">ID: {{match.book_id}}</small>
+              <small style="color: var(--cwa-ink-2); font-size: 0.65em; margin-left: 10px;">ID: {{match.book_id}}</small>
             </h4>
-            <p style="margin: 8px 0 5px 0; color: #bbb; font-size: 0.95em;">✍️ {{match.book_authors}}</p>
-            <small style="color: #888; font-size: 0.85em;">{{_('Search Query')}}: <em>{{match.search_query}}</em></small>
+            <p style="margin: 8px 0 5px 0; color: var(--cwa-ink-2); font-size: 0.95em;">✍️ {{match.book_authors}}</p>
+            <small style="color: var(--cwa-ink-3); font-size: 0.85em;">{{_('Search Query')}}: <em>{{match.search_query}}</em></small>
           </div>
           
           <div style="padding: 10px 0;">
-          <h5 style="margin-top: 0; margin-bottom: 20px; color: #f8be03;">{{_('Candidate Matches')}} <span style="color: #aaa; font-size: 0.85em;">({{_('Top %(count)s', count=match.results|length)}})</span></h5>
+          <h5 style="margin-top: 0; margin-bottom: 20px; color: var(--cwa-accent);">{{_('Candidate Matches')}} <span style="color: var(--cwa-ink-2); font-size: 0.85em;">({{_('Top %(count)s', count=match.results|length)}})</span></h5>
           
           <div class="row hardcover-match-row" style="justify-content: flex-start !important;">
             {% for result in match.results[:3] %}
             <div class="col-md-4" style="margin-bottom: 20px;">
-              <div class="match-candidate" style="border: 1px solid #3a4451; border-radius: 6px; padding: 15px; background-color: rgba(26, 32, 39, 0.5); height: 100%; position: relative; transition: all 0.2s ease;" onmouseover="this.style.borderColor='#f8be03'; this.style.backgroundColor='rgba(26, 32, 39, 0.8)'" onmouseout="this.style.borderColor='#3a4451'; this.style.backgroundColor='rgba(26, 32, 39, 0.5)';">
+              <div class="match-candidate" style="border: 1px solid var(--cwa-border-strong); border-radius: 6px; padding: 15px; background-color: var(--cwa-bg-sunken); height: 100%; position: relative; transition: all 0.2s ease;" onmouseover="this.style.borderColor='#f8be03'; this.style.backgroundColor='rgba(26, 32, 39, 0.8)'" onmouseout="this.style.borderColor='#3a4451'; this.style.backgroundColor='rgba(26, 32, 39, 0.5)';">
                 <!-- Confidence Score Badge -->
                 <div style="position: absolute; top: 10px; right: 10px;">
                   {% set score = match.scores[loop.index0][0] %}
@@ -129,14 +129,14 @@
                 {% endif %}
                 
                 <!-- Title & Authors -->
-                <h5 style="margin: 10px 0; color: #fff;">{{result.title}}</h5>
-                <p style="color: #bbb; font-size: 0.9em; margin: 5px 0;">
+                <h5 style="margin: 10px 0; color: var(--cwa-ink);">{{result.title}}</h5>
+                <p style="color: var(--cwa-ink-2); font-size: 0.9em; margin: 5px 0;">
                   <strong>{{_('Authors')}}:</strong> {{result.authors|join(', ')}}
                 </p>
                 
                 <!-- Series Info -->
                 {% if result.series %}
-                <p style="color: #bbb; font-size: 0.9em; margin: 5px 0;">
+                <p style="color: var(--cwa-ink-2); font-size: 0.9em; margin: 5px 0;">
                   <strong>{{_('Series')}}:</strong> {{result.series}}
                   {% if result.series_index %}#{{result.series_index}}{% endif %}
                 </p>
@@ -144,20 +144,20 @@
                 
                 <!-- Publisher & Date -->
                 {% if result.publisher or result.publishedDate %}
-                <p style="color: #bbb; font-size: 0.9em; margin: 5px 0;">
+                <p style="color: var(--cwa-ink-2); font-size: 0.9em; margin: 5px 0;">
                   {% if result.publisher %}<strong>{{_('Publisher')}}:</strong> {{result.publisher}}{% endif %}
                   {% if result.publishedDate %} ({{result.publishedDate[:4]}}){% endif %}
                 </p>
                 {% endif %}
                 
                 <!-- Match Reason -->
-                <div style="margin-top: 10px; padding: 8px; background-color: rgba(0,0,0,0.3); border-radius: 4px; font-size: 0.85em; color: #aaa;">
+                <div style="margin-top: 10px; padding: 8px; background-color: var(--cwa-bg-sunken); border-radius: 4px; font-size: 0.85em; color: var(--cwa-ink-2);">
                   <strong>{{_('Match Reason')}}:</strong> {{match.scores[loop.index0][1]}}
                 </div>
                 
                 <!-- Hardcover Link -->
                 <p style="margin-top: 10px;">
-                  <a href="{{result.url}}" target="_blank" style="color: #f8be03;">{{_('View on Hardcover')}} →</a>
+                  <a href="{{result.url}}" target="_blank" style="color: var(--cwa-accent);">{{_('View on Hardcover')}} →</a>
                 </p>
                 
                 <!-- Action Button -->
@@ -173,7 +173,7 @@
           </div>
           
           <!-- Action Buttons -->
-          <div style="margin-top: 25px; border-top: 1px solid #3a4451; padding-top: 20px; text-align: center;">
+          <div style="margin-top: 25px; border-top: 1px solid var(--cwa-border); padding-top: 20px; text-align: center;">
             <button class="btn btn-danger reject-match-btn" 
                     data-queue-id="{{match.id}}"
                     style="margin-right: 10px; min-width: 150px;">
